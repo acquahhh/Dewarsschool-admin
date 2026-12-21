@@ -127,7 +127,7 @@ export function AppSidebar({ mobileOpen = false, onClose }: { mobileOpen?: boole
           </div>
           <div className="flex-1 min-w-0 leading-tight">
             <div className="text-[13px] text-white truncate">{user?.email}</div>
-            <div className="text-[11px] text-sidebar-foreground/60">{roleLabel(roles[0])}</div>
+            <div className="text-[11px] text-sidebar-foreground/60">{roleLabel((["super_admin", "admin", "teacher", "parent", "student"] as AppRole[]).find((r) => roles.includes(r)))}</div>
           </div>
           <button onClick={signOut} aria-label="Sign out" title="Sign out"
             className="size-8 rounded hover:bg-sidebar-accent flex items-center justify-center text-sidebar-foreground/80 hover:text-white">

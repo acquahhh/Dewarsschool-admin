@@ -13,10 +13,16 @@ import { ReportCardsTab } from "@/components/results/report-cards-tab";
 import { SendTab } from "@/components/results/send-tab";
 import type { Cls, ResultsCtx, Stu, Sub } from "@/components/results/types";
 
-export const Route = createFileRoute("/_authenticated/results/")({ component: Results });
+type Tab = "weekly" | "exam" | "review" | "cards" | "send";
+const TAB_IDS: Tab[] = ["weekly", "exam", "review", "cards", "send"];
+
+export const Route = createFileRoute("/_authenticated/results/")({
+  component: Results,
+  validateSearch: (s: Record<string, unknown>): { tab?: Tab } =>
+    TAB_IDS.includes(s.tab as Tab) ? { tab: s.tab as Tab } : {},
+});
 
 type Assign = { class_id: string; subject_id: string; teacher_id: string };
-type Tab = "weekly" | "exam" | "review" | "cards" | "send";
 
 const TABS: { id: Tab; label: string; icon: typeof CalendarDays; admin?: boolean }[] = [
   { id: "weekly", label: "Weekly assessment", icon: CalendarDays },
@@ -38,7 +44,8 @@ function Results() {
   const [classId, setClassId] = useState("");
   const [trimester, setTrimester] = useState(currentTerm());
   const [year, setYear] = useState(yearOptions()[0]);
-  const [tab, setTab] = useState<Tab>("weekly");
+  const search = Route.useSearch();
+  const [tab, setTab] = useState<Tab>(search.tab ?? "weekly");
   const [ready, setReady] = useState(false);
   const [schemaMissing, setSchemaMissing] = useState(false);
 

@@ -40,45 +40,120 @@ async function assertAdmin(db: Db, userId: string) {
   if (!ok) throw new Error("Only administrators can perform this action");
 }
 
+/**
+ * Make a login account. With the service key it is created directly; without it, it is
+ * registered through normal sign-up and confirmed by an administrator-only database function.
+ */
+async function createLogin(caller: Db, email: string, full_name: string) {
+  const password = genPassword();
+  let uid: string;
+  let needsConfirm = false;
+
+  if (hasServiceRole()) {
+    const { data: created, error: cErr } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name },
+    });
+    if (cErr || !created.user) throw new Error(cErr?.message ?? "Could not create user");
+    uid = created.user.id;
+  } else {
+    // A throwaway client, so the administrator's own session is untouched.
+    const anon = createClient<Database>(supabaseUrl()!, supabasePublishableKey()!, {
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { data: su, error: sErr } = await anon.auth.signUp({ email, password, options: { data: { full_name } } });
+    if (sErr || !su.user) throw new Error(sErr?.message ?? "Could not create user");
+    if ((su.user.identities ?? []).length === 0) throw new Error("An account with this email already exists");
+    uid = su.user.id;
+    if (!su.session) {
+      const { error } = await rpc(caller, "admin_confirm_user", { _user_id: uid });
+      needsConfirm = Boolean(error);
+    }
+  }
+  return { uid, password, needsConfirm };
+}
+
+async function assertSuperAdmin(db: Db, userId: string) {
+  const { data } = await db.from("user_roles").select("role").eq("user_id", userId);
+  if (!(data ?? []).some((r) => r.role === "super_admin")) throw new Error("Only the super administrator can manage administrators");
+}
+
+export type AdminAccount = { user_id: string; full_name: string; email: string; role: "admin" | "super_admin"; created_at: string; last_sign_in_at: string | null };
+
+export const listAdminAccounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { data, error } = await rpc(context.supabase, "list_admin_accounts", {});
+    if (error) {
+      if (/list_admin_accounts|schema cache|does not exist/i.test(error.message)) return { accounts: [] as AdminAccount[], missing: true };
+      throw new Error(error.message);
+    }
+    return { accounts: (data ?? []) as AdminAccount[], missing: false };
+  });
+
+export const createAdminAccount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ full_name: z.string().trim().min(1).max(200), email: z.string().trim().email() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const { uid, password, needsConfirm } = await createLogin(context.supabase, data.email, data.full_name);
+    const db: Db = hasServiceRole() ? supabaseAdmin : context.supabase;
+    const { error } = await db.from("user_roles").upsert({ user_id: uid, role: "admin" }, { onConflict: "user_id,role" });
+    if (error) throw new Error(error.message);
+    await db.from("user_roles").delete().eq("user_id", uid).eq("role", "student");
+    return { email: data.email, password, needsConfirm };
+  });
+
+export const resetAdminPassword = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ user_id: z.string().uuid(), email: z.string().email() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    const password = genPassword();
+    if (hasServiceRole()) {
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(data.user_id, { password });
+      if (error) throw new Error(error.message);
+      return { password, emailed: false };
+    }
+    const { error } = await rpc(context.supabase, "admin_set_user_password", { _user_id: data.user_id, _password: password });
+    if (!error) return { password, emailed: false };
+    const origin = new URL(getRequest().url).origin;
+    const { error: mErr } = await context.supabase.auth.resetPasswordForEmail(data.email, { redirectTo: `${origin}/auth?mode=reset` });
+    if (mErr) throw new Error(mErr.message);
+    return { password: null, emailed: true };
+  });
+
+/** Takes away administrator access. The login is deleted too unless the person is also a teacher. */
+export const removeAdminAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ user_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context.supabase, context.userId);
+    if (data.user_id === context.userId) throw new Error("You cannot remove your own access");
+    const db: Db = hasServiceRole() ? supabaseAdmin : context.supabase;
+    const { data: roles } = await db.from("user_roles").select("role").eq("user_id", data.user_id);
+    if ((roles ?? []).some((r) => r.role === "super_admin")) throw new Error("A super administrator cannot be removed here");
+    const { error } = await db.from("user_roles").delete().eq("user_id", data.user_id).eq("role", "admin");
+    if (error) throw new Error(error.message);
+    const stillStaff = (roles ?? []).some((r) => r.role === "teacher");
+    if (!stillStaff) {
+      if (hasServiceRole()) await supabaseAdmin.auth.admin.deleteUser(data.user_id).catch(() => {});
+      else await rpc(context.supabase, "admin_delete_user", { _user_id: data.user_id });
+    }
+    return { deleted: !stillStaff };
+  });
+
 export const createTeacherAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => CreateTeacher.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
 
-    const password = genPassword();
     const db: Db = hasServiceRole() ? supabaseAdmin : context.supabase;
-    let uid: string;
-    let needsConfirm = false;
-
-    if (hasServiceRole()) {
-      const { data: created, error: cErr } = await supabaseAdmin.auth.admin.createUser({
-        email: data.email,
-        password,
-        email_confirm: true,
-        user_metadata: { full_name: data.full_name },
-      });
-      if (cErr || !created.user) throw new Error(cErr?.message ?? "Could not create user");
-      uid = created.user.id;
-    } else {
-      // No service key: register the account through normal sign-up on a throwaway client,
-      // so the administrator's own session is untouched.
-      const anon = createClient<Database>(supabaseUrl()!, supabasePublishableKey()!, {
-        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-      });
-      const { data: su, error: sErr } = await anon.auth.signUp({
-        email: data.email,
-        password,
-        options: { data: { full_name: data.full_name } },
-      });
-      if (sErr || !su.user) throw new Error(sErr?.message ?? "Could not create user");
-      if ((su.user.identities ?? []).length === 0) throw new Error("An account with this email already exists");
-      uid = su.user.id;
-      if (!su.session) {
-        const { error } = await rpc(context.supabase, "admin_confirm_user", { _user_id: uid });
-        needsConfirm = Boolean(error);
-      }
-    }
+    const { uid, password, needsConfirm } = await createLogin(context.supabase, data.email, data.full_name);
 
     await db.from("user_roles").upsert({ user_id: uid, role: "teacher" }, { onConflict: "user_id,role" });
     await db.from("user_roles").delete().eq("user_id", uid).eq("role", "student");

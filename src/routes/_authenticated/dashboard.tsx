@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout, Panel, useTeacherMode } from "@/components/dashboard-layout";
 import { TeacherDashboard } from "@/components/teacher/teacher-dashboard";
 import { useAuth, hasRole } from "@/hooks/use-auth";
+import { currentTerm, termLabel } from "@/lib/results";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -45,6 +46,22 @@ function AdminDashboard() {
   const [payments, setPayments] = useState<Pay[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [termResults, setTermResults] = useState<{ submitted: number; approved: number; classes: number } | null>(null);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    supabase
+      .from("results")
+      .select("status, class_id")
+      .eq("trimester", currentTerm())
+      .eq("academic_year", String(new Date().getFullYear()))
+      .in("status", ["submitted", "approved"])
+      .then(({ data }) => {
+        const rows = (data ?? []) as { status: string; class_id: string | null }[];
+        const sub = rows.filter((r) => r.status === "submitted");
+        setTermResults({ submitted: sub.length, approved: rows.length - sub.length, classes: new Set(sub.map((r) => r.class_id)).size });
+      });
+  }, [isAdmin]);
 
   useEffect(() => {
     (async () => {
@@ -128,6 +145,27 @@ function AdminDashboard() {
       description={today}
     >
       <div className="space-y-6">
+        {isAdmin && termResults && (termResults.submitted > 0 || termResults.approved > 0) && (
+          <section className="bg-card border rounded-md flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+            <div className="flex-1 min-w-56">
+              <div className="eyebrow">Results · {termLabel(currentTerm())} {new Date().getFullYear()}</div>
+              <p className="mt-1 text-[14px]">
+                {termResults.submitted > 0
+                  ? <><strong className="font-semibold">{termResults.submitted} results</strong> from {termResults.classes} class{termResults.classes === 1 ? "" : "es"} are waiting for your approval.</>
+                  : <>All handed-in results are approved.</>}
+                {termResults.approved > 0 && <span className="text-muted-foreground"> {termResults.approved} approved.</span>}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              {termResults.submitted > 0 && (
+                <Link to="/results" search={{ tab: "review" }} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center hover:bg-[var(--primary-hover)]">Review &amp; approve</Link>
+              )}
+              {termResults.approved > 0 && (
+                <Link to="/results" search={{ tab: "send" }} className="h-10 px-4 rounded-md border bg-card text-sm font-medium inline-flex items-center hover:bg-muted">Send results to parents</Link>
+              )}
+            </div>
+          </section>
+        )}
         <dl className={`grid ${stats.length === 4 ? "grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3"} bg-card border rounded-md divide-x divide-y lg:divide-y-0`}>
           {stats.map((s) => (
             <Link key={s.label} to={s.to} className="p-5 hover:bg-muted/50 transition-colors group">
