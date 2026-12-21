@@ -214,7 +214,7 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
         .filter((i) => i.wa)
         .map(async (i) => {
           if (!cfg.whatsapp) {
-            i.out.whatsapp_link = `https://wa.me/${i.wa}?text=${encodeURIComponent(messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum, i.pdf))}`;
+            i.out.whatsapp_link = `https://wa.me/${i.wa}?text=${encodeURIComponent(messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum, i.pdf ? `${origin}/r/${i.rel.token}` : null))}`;
             deliveries.push({ release_id: i.rel.id, channel: "whatsapp", recipient: i.wa!, status: "manual", error: null });
             return;
           }
