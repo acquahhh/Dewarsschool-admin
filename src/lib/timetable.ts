@@ -57,12 +57,14 @@ export const periodTimes = (plan: DayPlan) =>
   dayRows(plan).filter((r): r is Extract<Row, { kind: "period" }> => r.kind === "period");
 
 /** Sensible weekly periods for common Ghanaian basic-school subjects. */
+/** Periods a week per subject, close to the Ghana Education Service guide for basic schools. */
 export function defaultPeriods(subjectName: string) {
   const n = subjectName.toLowerCase();
-  if (/math/.test(n)) return 6;
-  if (/english/.test(n)) return 6;
-  if (/science/.test(n)) return 5;
+  if (/math|numeracy/.test(n)) return 5;
+  if (/english|literacy/.test(n)) return 5;
+  if (/^science|integrated science|general science/.test(n)) return 5;
   if (/social/.test(n)) return 4;
+  if (/religious|r\.?m\.?e\b/.test(n)) return 2;
   if (/physical|p\.?e\.?\b/.test(n)) return 2;
   return 3;
 }
