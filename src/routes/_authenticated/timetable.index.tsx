@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
 
@@ -27,7 +28,7 @@ function Timetable() {
         supabase.from("subjects").select("id, name").order("name"),
         supabase.from("teachers").select("id, full_name").order("full_name"),
       ]);
-      setClasses((c.data as Opt[]) ?? []);
+      setClasses(sortClasses(c.data as Opt[]));
       setSubjects((s.data as Opt[]) ?? []);
       setTeachers((t.data as Opt[]) ?? []);
       if (c.data?.[0]) setClassId((c.data[0] as Opt).id);

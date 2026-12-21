@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DashboardLayout, Panel } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 
 export const Route = createFileRoute("/_authenticated/super-admin/")({ component: SA });
 
@@ -35,7 +36,7 @@ function SA() {
       const studentsByClass = await supabase.from("students").select("current_class_id");
       const counts = new Map<string, number>();
       (studentsByClass.data ?? []).forEach((x) => x.current_class_id && counts.set(x.current_class_id, (counts.get(x.current_class_id) ?? 0) + 1));
-      setEnrolByClass((c.data ?? []).map((cl) => ({ name: cl.name, v: counts.get(cl.id) ?? 0 })));
+      setEnrolByClass(sortClasses(c.data).map((cl) => ({ name: cl.name, v: counts.get(cl.id) ?? 0 })));
     })();
   }, []);
 
