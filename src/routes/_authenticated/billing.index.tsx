@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 import { toast } from "sonner";
 import { Plus, Receipt, Wand2, Download } from "lucide-react";
 import { downloadXlsx } from "@/lib/exports";
@@ -34,7 +35,7 @@ function Billing() {
     setBills((b.data as Bill[]) ?? []);
     setPayments((p.data as Payment[]) ?? []);
     setStudents((s.data as Stu[]) ?? []);
-    setClasses((c.data as Cls[]) ?? []);
+    setClasses(sortClasses(c.data as Cls[]));
     setLoading(false);
   };
   useEffect(() => { load(); }, []);

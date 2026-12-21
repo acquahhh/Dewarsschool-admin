@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
+import { parentContactError, isMissingColumn } from "@/lib/contacts";
+import { ParentContactFields } from "@/components/parent-contact-fields";
 import { Plus, GraduationCap, ArrowUpCircle, Pencil, X, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { promoteStudent } from "@/lib/admin.functions";
@@ -13,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/students/")({ component: S
 type Student = {
   id: string; student_id: string; full_name: string; gender: string | null;
   current_class_id: string | null; status: string; tuition_status: string;
-  parent_name: string | null; parent_phone: string | null; parent_email: string | null;
+  parent_name: string | null; parent_phone: string | null; parent_email: string | null; parent_whatsapp?: string | null;
   address: string | null; nationality: string | null; date_of_birth: string | null;
   medical_info: string | null; photo_url: string | null;
 };
@@ -36,7 +39,7 @@ function StudentsList() {
       supabase.from("classes").select("id, name, grade_level").order("name"),
     ]);
     setRows((s.data as Student[]) ?? []);
-    setClasses((c.data as ClassRow[]) ?? []);
+    setClasses(sortClasses(c.data as ClassRow[]));
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -196,6 +199,7 @@ function EditStudentDialog({ student, classes, onClose, onSaved }: { student: St
     parent_name: student.parent_name ?? "",
     parent_phone: student.parent_phone ?? "",
     parent_email: student.parent_email ?? "",
+    parent_whatsapp: student.parent_whatsapp ?? "",
     medical_info: student.medical_info ?? "",
     status: student.status as "active" | "suspended" | "transferred" | "graduated" | "withdrawn",
   });
@@ -203,6 +207,8 @@ function EditStudentDialog({ student, classes, onClose, onSaved }: { student: St
   const [busy, setBusy] = useState(false);
 
   async function save() {
+    const contactErr = parentContactError(f);
+    if (contactErr) return toast.error(contactErr);
     setBusy(true);
     let photo_url = student.photo_url;
     if (photo) {
@@ -211,9 +217,15 @@ function EditStudentDialog({ student, classes, onClose, onSaved }: { student: St
       if (upErr) { setBusy(false); return toast.error(upErr.message); }
       photo_url = supabase.storage.from("student-photos").getPublicUrl(path).data.publicUrl;
     }
-    const { error } = await supabase.from("students").update({
+    const row = {
       ...f, photo_url, date_of_birth: f.date_of_birth || null, current_class_id: f.current_class_id || null,
-    }).eq("id", student.id);
+      parent_email: f.parent_email.trim() || null, parent_whatsapp: f.parent_whatsapp.trim() || null,
+    };
+    let { error } = await supabase.from("students").update(row).eq("id", student.id);
+    if (isMissingColumn(error, "parent_whatsapp")) {
+      const { parent_whatsapp: _wa, ...rest } = row;
+      ({ error } = await supabase.from("students").update(rest).eq("id", student.id));
+    }
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("Student updated"); onSaved();
@@ -262,9 +274,14 @@ function EditStudentDialog({ student, classes, onClose, onSaved }: { student: St
               {["active","suspended","transferred","graduated","withdrawn"].map((s) => <option key={s}>{s}</option>)}
             </select>
           </Field>
-          <Field label="Parent name"><input value={f.parent_name} onChange={(e) => setF({ ...f, parent_name: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-card" /></Field>
-          <Field label="Parent phone"><input value={f.parent_phone} onChange={(e) => setF({ ...f, parent_phone: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-card" /></Field>
-          <Field label="Parent email"><input type="email" value={f.parent_email} onChange={(e) => setF({ ...f, parent_email: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-card" /></Field>
+          <div className="sm:col-span-2 border-t pt-4 mt-1">
+            <ParentContactFields
+              value={f}
+              onChange={(v) => setF({ ...f, ...v })}
+              fieldClass="mt-1 w-full h-10 px-3 rounded-md border border-input bg-card"
+              labelClass="text-xs font-medium text-muted-foreground"
+            />
+          </div>
           <Field label="Address"><input value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} className="w-full h-10 px-3 rounded-md border border-input bg-card" /></Field>
           <div className="sm:col-span-2">
             <Field label="Medical info"><textarea rows={2} value={f.medical_info} onChange={(e) => setF({ ...f, medical_info: e.target.value })} className="w-full p-2 rounded-md border border-input bg-card" /></Field>

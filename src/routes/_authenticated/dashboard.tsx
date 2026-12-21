@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout, Panel } from "@/components/dashboard-layout";
 import { useAuth, hasRole } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -50,7 +51,7 @@ function Dashboard() {
       const srows = (s.data ?? []) as (Student & { full_name: string })[];
       setStudents(srows);
       setNames(Object.fromEntries(srows.map((x) => [x.id, x.full_name])));
-      setClasses((c.data ?? []) as Cls[]);
+      setClasses(sortClasses(c.data as Cls[]));
       setTeachers(t.count ?? 0);
       setOutstanding((b.data ?? []).reduce((sum, x) => sum + Number(x.amount || 0) - Number(x.amount_paid || 0), 0));
       setResults(r.count ?? 0);

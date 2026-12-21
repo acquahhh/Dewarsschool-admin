@@ -2,6 +2,9 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
+import { parentContactError, isMissingColumn } from "@/lib/contacts";
+import { ParentContactFields } from "@/components/parent-contact-fields";
 import { toast } from "sonner";
 import { Loader2, ArrowLeft, Upload } from "lucide-react";
 
@@ -18,18 +21,18 @@ function NewStudent() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [form, setForm] = useState<{
     full_name: string; gender: "male" | "female" | "other"; date_of_birth: string; nationality: string;
-    parent_name: string; parent_phone: string; parent_email: string;
+    parent_name: string; parent_phone: string; parent_email: string; parent_whatsapp: string;
     address: string; emergency_contact: string; medical_info: string; meal_plan: boolean;
     current_class_id: string;
   }>({
     full_name: "", gender: "male", date_of_birth: "", nationality: "",
-    parent_name: "", parent_phone: "", parent_email: "",
+    parent_name: "", parent_phone: "", parent_email: "", parent_whatsapp: "",
     address: "", emergency_contact: "", medical_info: "", meal_plan: false,
     current_class_id: "",
   });
 
   useEffect(() => {
-    supabase.from("classes").select("id, name, grade_level").order("name").then(({ data }) => setClasses((data as ClassRow[]) ?? []));
+    supabase.from("classes").select("id, name, grade_level").order("name").then(({ data }) => setClasses(sortClasses(data as ClassRow[])));
   }, []);
 
   function update<K extends keyof typeof form>(k: K, v: (typeof form)[K]) {
@@ -39,6 +42,8 @@ function NewStudent() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.current_class_id) return toast.error("Please assign a class");
+    const contactErr = parentContactError(form);
+    if (contactErr) return toast.error(contactErr);
     setLoading(true);
     const year = new Date().getFullYear();
     const rand = Math.floor(1000 + Math.random() * 9000);
@@ -52,12 +57,20 @@ function NewStudent() {
       photo_url = supabase.storage.from("student-photos").getPublicUrl(path).data.publicUrl;
     }
 
-    const { error } = await supabase.from("students").insert({
+    const row = {
       ...form,
+      parent_email: form.parent_email.trim() || null,
+      parent_whatsapp: form.parent_whatsapp.trim() || null,
       student_id,
       photo_url,
       date_of_birth: form.date_of_birth || null,
-    });
+    };
+    let { error } = await supabase.from("students").insert(row);
+    if (isMissingColumn(error, "parent_whatsapp")) {
+      // Database not updated yet: save without the WhatsApp column.
+      const { parent_whatsapp: _wa, ...rest } = row;
+      ({ error } = await supabase.from("students").insert(rest));
+    }
     setLoading(false);
     if (error) { toast.error(error.message); return; }
     toast.success(`Student admitted: ${student_id}`);
@@ -130,10 +143,13 @@ function NewStudent() {
 
         <section>
           <h3 className="font-display font-semibold mb-3">Parent / Guardian</h3>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div><label className={label}>Parent name</label><input className={field} value={form.parent_name} onChange={(e) => update("parent_name", e.target.value)} /></div>
-            <div><label className={label}>Parent phone</label><input className={field} value={form.parent_phone} onChange={(e) => update("parent_phone", e.target.value)} /></div>
-            <div><label className={label}>Parent email</label><input type="email" className={field} value={form.parent_email} onChange={(e) => update("parent_email", e.target.value)} /></div>
+          <ParentContactFields
+            value={form}
+            onChange={(v) => setForm((f) => ({ ...f, ...v }))}
+            fieldClass={field}
+            labelClass={label}
+          />
+          <div className="grid sm:grid-cols-2 gap-4 mt-4">
             <div><label className={label}>Emergency contact</label><input className={field} value={form.emergency_contact} onChange={(e) => update("emergency_contact", e.target.value)} /></div>
           </div>
         </section>
