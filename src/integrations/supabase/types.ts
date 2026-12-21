@@ -1,0 +1,894 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  public: {
+    Tables: {
+      attendance: {
+        Row: {
+          created_at: string
+          date: string
+          id: string
+          notes: string | null
+          recorded_by: string | null
+          status: Database["public"]["Enums"]["attendance_status_t"]
+          student_id: string | null
+          teacher_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          date?: string
+          id?: string
+          notes?: string | null
+          recorded_by?: string | null
+          status: Database["public"]["Enums"]["attendance_status_t"]
+          student_id?: string | null
+          teacher_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          date?: string
+          id?: string
+          notes?: string | null
+          recorded_by?: string | null
+          status?: Database["public"]["Enums"]["attendance_status_t"]
+          student_id?: string | null
+          teacher_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bills: {
+        Row: {
+          academic_year: string | null
+          amount: number
+          amount_paid: number
+          bill_type: Database["public"]["Enums"]["bill_type_t"]
+          created_at: string
+          description: string | null
+          due_date: string
+          id: string
+          paid_at: string | null
+          status: Database["public"]["Enums"]["bill_status_t"]
+          student_id: string
+          trimester: string | null
+        }
+        Insert: {
+          academic_year?: string | null
+          amount: number
+          amount_paid?: number
+          bill_type: Database["public"]["Enums"]["bill_type_t"]
+          created_at?: string
+          description?: string | null
+          due_date: string
+          id?: string
+          paid_at?: string | null
+          status?: Database["public"]["Enums"]["bill_status_t"]
+          student_id: string
+          trimester?: string | null
+        }
+        Update: {
+          academic_year?: string | null
+          amount?: number
+          amount_paid?: number
+          bill_type?: Database["public"]["Enums"]["bill_type_t"]
+          created_at?: string
+          description?: string | null
+          due_date?: string
+          id?: string
+          paid_at?: string | null
+          status?: Database["public"]["Enums"]["bill_status_t"]
+          student_id?: string
+          trimester?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bills_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      classes: {
+        Row: {
+          created_at: string
+          grade_level: string | null
+          homeroom_teacher_id: string | null
+          id: string
+          is_active: boolean
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          grade_level?: string | null
+          homeroom_teacher_id?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+        }
+        Update: {
+          created_at?: string
+          grade_level?: string | null
+          homeroom_teacher_id?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "classes_homeroom_fkey"
+            columns: ["homeroom_teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      letters: {
+        Row: {
+          content: string
+          created_at: string
+          created_by: string | null
+          id: string
+          letter_type: Database["public"]["Enums"]["letter_type_t"]
+          recipient_id: string | null
+          recipient_name: string
+          subject: string | null
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          letter_type: Database["public"]["Enums"]["letter_type_t"]
+          recipient_id?: string | null
+          recipient_name: string
+          subject?: string | null
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          letter_type?: Database["public"]["Enums"]["letter_type_t"]
+          recipient_id?: string | null
+          recipient_name?: string
+          subject?: string | null
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          body: string
+          created_at: string
+          id: string
+          read_at: string | null
+          recipient_id: string | null
+          sender_id: string
+          subject: string | null
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          recipient_id?: string | null
+          sender_id: string
+          subject?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          recipient_id?: string | null
+          sender_id?: string
+          subject?: string | null
+        }
+        Relationships: []
+      }
+      notifications: {
+        Row: {
+          body: string | null
+          created_at: string
+          id: string
+          read_at: string | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount: number
+          bill_id: string | null
+          id: string
+          method: Database["public"]["Enums"]["payment_method_t"]
+          paid_at: string
+          receipt_no: string
+          recorded_by: string | null
+          reference: string | null
+          student_id: string
+        }
+        Insert: {
+          amount: number
+          bill_id?: string | null
+          id?: string
+          method: Database["public"]["Enums"]["payment_method_t"]
+          paid_at?: string
+          receipt_no?: string
+          recorded_by?: string | null
+          reference?: string | null
+          student_id: string
+        }
+        Update: {
+          amount?: number
+          bill_id?: string | null
+          id?: string
+          method?: Database["public"]["Enums"]["payment_method_t"]
+          paid_at?: string
+          receipt_no?: string
+          recorded_by?: string | null
+          reference?: string | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_bill_id_fkey"
+            columns: ["bill_id"]
+            isOneToOne: false
+            referencedRelation: "bills"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          full_name: string | null
+          id: string
+          phone: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          full_name?: string | null
+          id?: string
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      results: {
+        Row: {
+          academic_year: string
+          class_assessment: number | null
+          class_id: string | null
+          created_at: string
+          exam_score: number | null
+          grade: string | null
+          id: string
+          position: number | null
+          principal_remarks: string | null
+          student_id: string
+          subject_id: string
+          teacher_id: string | null
+          teacher_remarks: string | null
+          total_score: number | null
+          trimester: string
+          updated_at: string
+        }
+        Insert: {
+          academic_year: string
+          class_assessment?: number | null
+          class_id?: string | null
+          created_at?: string
+          exam_score?: number | null
+          grade?: string | null
+          id?: string
+          position?: number | null
+          principal_remarks?: string | null
+          student_id: string
+          subject_id: string
+          teacher_id?: string | null
+          teacher_remarks?: string | null
+          total_score?: number | null
+          trimester: string
+          updated_at?: string
+        }
+        Update: {
+          academic_year?: string
+          class_assessment?: number | null
+          class_id?: string | null
+          created_at?: string
+          exam_score?: number | null
+          grade?: string | null
+          id?: string
+          position?: number | null
+          principal_remarks?: string | null
+          student_id?: string
+          subject_id?: string
+          teacher_id?: string | null
+          teacher_remarks?: string | null
+          total_score?: number | null
+          trimester?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "results_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "results_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "results_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "results_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      students: {
+        Row: {
+          address: string | null
+          admission_date: string
+          behavior_notes: string | null
+          created_at: string
+          current_class_id: string | null
+          date_of_birth: string | null
+          documents: Json | null
+          emergency_contact: string | null
+          full_name: string
+          gender: Database["public"]["Enums"]["gender_t"] | null
+          id: string
+          meal_plan: boolean
+          medical_info: string | null
+          nationality: string | null
+          parent_email: string | null
+          parent_name: string | null
+          parent_phone: string | null
+          photo_url: string | null
+          previous_class_id: string | null
+          promotion_history: Json | null
+          status: Database["public"]["Enums"]["student_status_t"]
+          student_id: string
+          tuition_status: Database["public"]["Enums"]["bill_status_t"]
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          address?: string | null
+          admission_date?: string
+          behavior_notes?: string | null
+          created_at?: string
+          current_class_id?: string | null
+          date_of_birth?: string | null
+          documents?: Json | null
+          emergency_contact?: string | null
+          full_name: string
+          gender?: Database["public"]["Enums"]["gender_t"] | null
+          id?: string
+          meal_plan?: boolean
+          medical_info?: string | null
+          nationality?: string | null
+          parent_email?: string | null
+          parent_name?: string | null
+          parent_phone?: string | null
+          photo_url?: string | null
+          previous_class_id?: string | null
+          promotion_history?: Json | null
+          status?: Database["public"]["Enums"]["student_status_t"]
+          student_id: string
+          tuition_status?: Database["public"]["Enums"]["bill_status_t"]
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          address?: string | null
+          admission_date?: string
+          behavior_notes?: string | null
+          created_at?: string
+          current_class_id?: string | null
+          date_of_birth?: string | null
+          documents?: Json | null
+          emergency_contact?: string | null
+          full_name?: string
+          gender?: Database["public"]["Enums"]["gender_t"] | null
+          id?: string
+          meal_plan?: boolean
+          medical_info?: string | null
+          nationality?: string | null
+          parent_email?: string | null
+          parent_name?: string | null
+          parent_phone?: string | null
+          photo_url?: string | null
+          previous_class_id?: string | null
+          promotion_history?: Json | null
+          status?: Database["public"]["Enums"]["student_status_t"]
+          student_id?: string
+          tuition_status?: Database["public"]["Enums"]["bill_status_t"]
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "students_current_class_id_fkey"
+            columns: ["current_class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "students_previous_class_id_fkey"
+            columns: ["previous_class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subjects: {
+        Row: {
+          code: string | null
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          code?: string | null
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          code?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      teacher_assignments: {
+        Row: {
+          class_id: string
+          created_at: string
+          id: string
+          subject_id: string
+          teacher_id: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          id?: string
+          subject_id: string
+          teacher_id: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          id?: string
+          subject_id?: string
+          teacher_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "teacher_assignments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_assignments_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "teacher_assignments_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      teachers: {
+        Row: {
+          created_at: string
+          department: string | null
+          email: string | null
+          employee_id: string
+          employment_date: string | null
+          full_name: string
+          gender: Database["public"]["Enums"]["gender_t"] | null
+          id: string
+          phone: string | null
+          photo_url: string | null
+          qualification: string | null
+          salary: number | null
+          status: Database["public"]["Enums"]["staff_status_t"]
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          department?: string | null
+          email?: string | null
+          employee_id: string
+          employment_date?: string | null
+          full_name: string
+          gender?: Database["public"]["Enums"]["gender_t"] | null
+          id?: string
+          phone?: string | null
+          photo_url?: string | null
+          qualification?: string | null
+          salary?: number | null
+          status?: Database["public"]["Enums"]["staff_status_t"]
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          department?: string | null
+          email?: string | null
+          employee_id?: string
+          employment_date?: string | null
+          full_name?: string
+          gender?: Database["public"]["Enums"]["gender_t"] | null
+          id?: string
+          phone?: string | null
+          photo_url?: string | null
+          qualification?: string | null
+          salary?: number | null
+          status?: Database["public"]["Enums"]["staff_status_t"]
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      timetables: {
+        Row: {
+          class_id: string
+          created_at: string
+          day_of_week: number
+          end_time: string
+          id: string
+          start_time: string
+          subject_id: string | null
+          teacher_id: string | null
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+          day_of_week: number
+          end_time: string
+          id?: string
+          start_time: string
+          subject_id?: string | null
+          teacher_id?: string | null
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+          day_of_week?: number
+          end_time?: string
+          id?: string
+          start_time?: string
+          subject_id?: string | null
+          teacher_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "timetables_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timetables_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "timetables_teacher_id_fkey"
+            columns: ["teacher_id"]
+            isOneToOne: false
+            referencedRelation: "teachers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_staff: { Args: { _user_id: string }; Returns: boolean }
+      teacher_can_edit_result: {
+        Args: { _class_id: string; _subject_id: string; _user_id: string }
+        Returns: boolean
+      }
+    }
+    Enums: {
+      app_role: "super_admin" | "admin" | "teacher" | "student" | "parent"
+      attendance_status_t: "present" | "absent" | "late" | "excused"
+      bill_status_t: "unpaid" | "partial" | "paid" | "overdue"
+      bill_type_t: "tuition" | "books" | "transport" | "meal" | "misc"
+      gender_t: "male" | "female" | "other"
+      letter_type_t:
+        | "employment"
+        | "appointment"
+        | "promotion"
+        | "warning"
+        | "termination"
+        | "payslip"
+      payment_method_t: "mobile_money" | "bank_transfer" | "cash" | "card"
+      staff_status_t: "active" | "suspended" | "terminated" | "on_leave"
+      student_status_t:
+        | "active"
+        | "suspended"
+        | "transferred"
+        | "graduated"
+        | "withdrawn"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {
+      app_role: ["super_admin", "admin", "teacher", "student", "parent"],
+      attendance_status_t: ["present", "absent", "late", "excused"],
+      bill_status_t: ["unpaid", "partial", "paid", "overdue"],
+      bill_type_t: ["tuition", "books", "transport", "meal", "misc"],
+      gender_t: ["male", "female", "other"],
+      letter_type_t: [
+        "employment",
+        "appointment",
+        "promotion",
+        "warning",
+        "termination",
+        "payslip",
+      ],
+      payment_method_t: ["mobile_money", "bank_transfer", "cash", "card"],
+      staff_status_t: ["active", "suspended", "terminated", "on_leave"],
+      student_status_t: [
+        "active",
+        "suspended",
+        "transferred",
+        "graduated",
+        "withdrawn",
+      ],
+    },
+  },
+} as const
