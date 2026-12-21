@@ -11,6 +11,12 @@ export const TERMS = [
   { value: "T3", label: "Term 3" },
 ] as const;
 
+/** The term in progress, from the Ghanaian basic-school calendar: Sep–Dec, Jan–Apr, May–Aug. */
+export function currentTerm(d = new Date()) {
+  const m = d.getMonth();
+  return m >= 8 ? "T1" : m <= 3 ? "T2" : "T3";
+}
+
 export const termLabel = (t: string) => TERMS.find((x) => x.value === t)?.label ?? t;
 
 export function gradeOf(total: number) {

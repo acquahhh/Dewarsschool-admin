@@ -155,7 +155,9 @@ export function AppSidebar({ mobileOpen = false, onClose }: { mobileOpen?: boole
   );
 }
 
-export function TopBar({ title, onMenu }: { title: string; onMenu?: () => void }) {
+export type Crumb = { label: string; to?: string };
+
+export function TopBar({ title, onMenu, crumbs }: { title: string; onMenu?: () => void; crumbs?: Crumb[] }) {
   const location = useLocation();
   const here = labelFor(location.pathname);
   const year = new Date().getFullYear();
@@ -169,14 +171,25 @@ export function TopBar({ title, onMenu }: { title: string; onMenu?: () => void }
         )}
         <nav aria-label="Breadcrumb" className="text-[13px] text-muted-foreground truncate">
           <Link to="/dashboard" className="hover:text-foreground hover:underline">Dewar's School</Link>
-          {here && here.to !== "/dashboard" && (
+          {crumbs ? (
+            crumbs.map((c, i) => (
+              <span key={i}>
+                <span className="mx-2 text-border">/</span>
+                {c.to && i < crumbs.length - 1 ? (
+                  <Link to={c.to} className="hover:text-foreground hover:underline">{c.label}</Link>
+                ) : (
+                  <span className={i === crumbs.length - 1 ? "text-foreground" : ""}>{c.label}</span>
+                )}
+              </span>
+            ))
+          ) : here && here.to !== "/dashboard" && (
             <>
               <span className="mx-2 text-border">/</span>
               <span className="hidden sm:inline">{here.group}</span>
               <span className="hidden sm:inline mx-2 text-border">/</span>
             </>
           )}
-          {here && here.to !== "/dashboard" && <span className="text-foreground">{title}</span>}
+          {!crumbs && here && here.to !== "/dashboard" && <span className="text-foreground">{title}</span>}
         </nav>
       </div>
       <div className="hidden sm:block text-[12px] text-muted-foreground whitespace-nowrap">

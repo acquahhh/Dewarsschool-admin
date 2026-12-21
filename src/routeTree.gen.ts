@@ -20,12 +20,14 @@ import { Route as AuthenticatedSuperAdminIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedStudentsIndexRouteImport } from './routes/_authenticated/students.index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedResultsIndexRouteImport } from './routes/_authenticated/results.index'
+import { Route as AuthenticatedMyClassesIndexRouteImport } from './routes/_authenticated/my-classes.index'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages.index'
 import { Route as AuthenticatedHrLettersIndexRouteImport } from './routes/_authenticated/hr-letters.index'
 import { Route as AuthenticatedClassesIndexRouteImport } from './routes/_authenticated/classes.index'
 import { Route as AuthenticatedBillingIndexRouteImport } from './routes/_authenticated/billing.index'
 import { Route as AuthenticatedAttendanceIndexRouteImport } from './routes/_authenticated/attendance.index'
 import { Route as AuthenticatedStudentsNewRouteImport } from './routes/_authenticated/students.new'
+import { Route as AuthenticatedTeachClassIdSubjectIdRouteImport } from './routes/_authenticated/teach.$classId.$subjectId'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
@@ -87,6 +89,12 @@ const AuthenticatedResultsIndexRoute =
     path: '/results/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMyClassesIndexRoute =
+  AuthenticatedMyClassesIndexRouteImport.update({
+    id: '/my-classes/',
+    path: '/my-classes/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedMessagesIndexRoute =
   AuthenticatedMessagesIndexRouteImport.update({
     id: '/messages/',
@@ -123,6 +131,12 @@ const AuthenticatedStudentsNewRoute =
     path: '/students/new',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedTeachClassIdSubjectIdRoute =
+  AuthenticatedTeachClassIdSubjectIdRouteImport.update({
+    id: '/teach/$classId/$subjectId',
+    path: '/teach/$classId/$subjectId',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -135,12 +149,14 @@ export interface FileRoutesByFullPath {
   '/classes/': typeof AuthenticatedClassesIndexRoute
   '/hr-letters/': typeof AuthenticatedHrLettersIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
+  '/my-classes/': typeof AuthenticatedMyClassesIndexRoute
   '/results/': typeof AuthenticatedResultsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/students/': typeof AuthenticatedStudentsIndexRoute
   '/super-admin/': typeof AuthenticatedSuperAdminIndexRoute
   '/teachers/': typeof AuthenticatedTeachersIndexRoute
   '/timetable/': typeof AuthenticatedTimetableIndexRoute
+  '/teach/$classId/$subjectId': typeof AuthenticatedTeachClassIdSubjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -153,12 +169,14 @@ export interface FileRoutesByTo {
   '/classes': typeof AuthenticatedClassesIndexRoute
   '/hr-letters': typeof AuthenticatedHrLettersIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
+  '/my-classes': typeof AuthenticatedMyClassesIndexRoute
   '/results': typeof AuthenticatedResultsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/students': typeof AuthenticatedStudentsIndexRoute
   '/super-admin': typeof AuthenticatedSuperAdminIndexRoute
   '/teachers': typeof AuthenticatedTeachersIndexRoute
   '/timetable': typeof AuthenticatedTimetableIndexRoute
+  '/teach/$classId/$subjectId': typeof AuthenticatedTeachClassIdSubjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -173,12 +191,14 @@ export interface FileRoutesById {
   '/_authenticated/classes/': typeof AuthenticatedClassesIndexRoute
   '/_authenticated/hr-letters/': typeof AuthenticatedHrLettersIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
+  '/_authenticated/my-classes/': typeof AuthenticatedMyClassesIndexRoute
   '/_authenticated/results/': typeof AuthenticatedResultsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/students/': typeof AuthenticatedStudentsIndexRoute
   '/_authenticated/super-admin/': typeof AuthenticatedSuperAdminIndexRoute
   '/_authenticated/teachers/': typeof AuthenticatedTeachersIndexRoute
   '/_authenticated/timetable/': typeof AuthenticatedTimetableIndexRoute
+  '/_authenticated/teach/$classId/$subjectId': typeof AuthenticatedTeachClassIdSubjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -193,12 +213,14 @@ export interface FileRouteTypes {
     | '/classes/'
     | '/hr-letters/'
     | '/messages/'
+    | '/my-classes/'
     | '/results/'
     | '/settings/'
     | '/students/'
     | '/super-admin/'
     | '/teachers/'
     | '/timetable/'
+    | '/teach/$classId/$subjectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -211,12 +233,14 @@ export interface FileRouteTypes {
     | '/classes'
     | '/hr-letters'
     | '/messages'
+    | '/my-classes'
     | '/results'
     | '/settings'
     | '/students'
     | '/super-admin'
     | '/teachers'
     | '/timetable'
+    | '/teach/$classId/$subjectId'
   id:
     | '__root__'
     | '/'
@@ -230,12 +254,14 @@ export interface FileRouteTypes {
     | '/_authenticated/classes/'
     | '/_authenticated/hr-letters/'
     | '/_authenticated/messages/'
+    | '/_authenticated/my-classes/'
     | '/_authenticated/results/'
     | '/_authenticated/settings/'
     | '/_authenticated/students/'
     | '/_authenticated/super-admin/'
     | '/_authenticated/teachers/'
     | '/_authenticated/timetable/'
+    | '/_authenticated/teach/$classId/$subjectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -324,6 +350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedResultsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/my-classes/': {
+      id: '/_authenticated/my-classes/'
+      path: '/my-classes'
+      fullPath: '/my-classes/'
+      preLoaderRoute: typeof AuthenticatedMyClassesIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/messages/': {
       id: '/_authenticated/messages/'
       path: '/messages'
@@ -366,6 +399,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudentsNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/teach/$classId/$subjectId': {
+      id: '/_authenticated/teach/$classId/$subjectId'
+      path: '/teach/$classId/$subjectId'
+      fullPath: '/teach/$classId/$subjectId'
+      preLoaderRoute: typeof AuthenticatedTeachClassIdSubjectIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
@@ -377,12 +417,14 @@ interface AuthenticatedRouteChildren {
   AuthenticatedClassesIndexRoute: typeof AuthenticatedClassesIndexRoute
   AuthenticatedHrLettersIndexRoute: typeof AuthenticatedHrLettersIndexRoute
   AuthenticatedMessagesIndexRoute: typeof AuthenticatedMessagesIndexRoute
+  AuthenticatedMyClassesIndexRoute: typeof AuthenticatedMyClassesIndexRoute
   AuthenticatedResultsIndexRoute: typeof AuthenticatedResultsIndexRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
   AuthenticatedStudentsIndexRoute: typeof AuthenticatedStudentsIndexRoute
   AuthenticatedSuperAdminIndexRoute: typeof AuthenticatedSuperAdminIndexRoute
   AuthenticatedTeachersIndexRoute: typeof AuthenticatedTeachersIndexRoute
   AuthenticatedTimetableIndexRoute: typeof AuthenticatedTimetableIndexRoute
+  AuthenticatedTeachClassIdSubjectIdRoute: typeof AuthenticatedTeachClassIdSubjectIdRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -393,12 +435,15 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedClassesIndexRoute: AuthenticatedClassesIndexRoute,
   AuthenticatedHrLettersIndexRoute: AuthenticatedHrLettersIndexRoute,
   AuthenticatedMessagesIndexRoute: AuthenticatedMessagesIndexRoute,
+  AuthenticatedMyClassesIndexRoute: AuthenticatedMyClassesIndexRoute,
   AuthenticatedResultsIndexRoute: AuthenticatedResultsIndexRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
   AuthenticatedStudentsIndexRoute: AuthenticatedStudentsIndexRoute,
   AuthenticatedSuperAdminIndexRoute: AuthenticatedSuperAdminIndexRoute,
   AuthenticatedTeachersIndexRoute: AuthenticatedTeachersIndexRoute,
   AuthenticatedTimetableIndexRoute: AuthenticatedTimetableIndexRoute,
+  AuthenticatedTeachClassIdSubjectIdRoute:
+    AuthenticatedTeachClassIdSubjectIdRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

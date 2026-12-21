@@ -1,4 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CalendarRange, Sparkles } from "lucide-react";
+import { TimetableGenerator } from "@/components/timetable/timetable-generator";
 import { useEffect, useState } from "react";
 import { DashboardLayout, Panel } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,10 +49,28 @@ function SA() {
     { label: "Fees collected", v: ghs(stats.paid) },
     { label: "Fees outstanding", v: ghs(stats.outstanding) },
   ];
+  const [generator, setGenerator] = useState(false);
   const typeLabel: Record<string, string> = { tuition: "Tuition", books: "Books", transport: "Transport", meal: "Meals", misc: "Other" };
 
   return (
     <DashboardLayout title="Access Control & Overview" description="School-wide figures for the super administrator.">
+      <div className="mb-6 bg-card border rounded-md p-5 flex flex-wrap items-center gap-4">
+        <CalendarRange className="size-8 text-primary shrink-0" />
+        <div className="flex-1 min-w-60">
+          <h2 className="text-[17px]">School timetable</h2>
+          <p className="text-[13px] text-muted-foreground mt-0.5">
+            Once every teacher has been assigned their classes and subjects, build the whole timetable in one step. A teacher with
+            subjects in several classes is never booked in two places at once, and no class gets two lessons at the same time.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link to="/timetable" className="h-10 px-4 rounded-md border bg-card text-sm font-medium inline-flex items-center hover:bg-muted">View timetable</Link>
+          <button onClick={() => setGenerator(true)} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center gap-2 hover:bg-[var(--primary-hover)]">
+            <Sparkles className="size-4" /> Create automatically
+          </button>
+        </div>
+      </div>
+
       <dl className="grid grid-cols-2 lg:grid-cols-4 bg-card border rounded-md divide-x divide-y lg:divide-y-0 mb-6">
         {figures.map((f) => (
           <div key={f.label} className="p-5">
@@ -78,6 +98,7 @@ function SA() {
           <div className="h-full bg-primary rounded-full" style={{ width: `${stats.attendanceRate}%` }} />
         </div>
       </Panel>
+      {generator && <TimetableGenerator onClose={() => setGenerator(false)} onSaved={() => {}} />}
     </DashboardLayout>
   );
 }

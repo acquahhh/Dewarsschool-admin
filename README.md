@@ -48,8 +48,14 @@ staff accounts go through admin-only database functions instead.
 | `RESULTS_EMAIL_FROM` | Sender, e.g. `Dewar's School <results@yourdomain.com>`. The domain must be verified in Resend |
 | `WHATSAPP_TOKEN` | WhatsApp Business Cloud API access token (optional) |
 | `WHATSAPP_PHONE_NUMBER_ID` | The sending number's ID from Meta (optional) |
-| `WHATSAPP_TEMPLATE_NAME` | An approved template whose body has `{{1}}` student name, `{{2}}` term, `{{3}}` report link (optional) |
+| `WHATSAPP_TEMPLATE_NAME` | An approved template with five values: `{{1}}` student name, `{{2}}` term, `{{3}}` subjects with scores and grades, `{{4}}` average and class position, `{{5}}` report link (optional) |
 | `WHATSAPP_TEMPLATE_LANG` | Template language code, default `en` |
+
+Each parent receives only their own child's results, on the WhatsApp number saved on
+that student. With the WhatsApp secrets set, every message goes out at the same time
+when the administrator presses Send. A suitable template body (category Utility):
+
+> Dear Parent, here are {{1}}'s results for {{2}} at Dewar's School: {{3}}. {{4}}. See the full report card: {{5}}
 
 Without the WhatsApp secrets, the portal prepares a ready-made WhatsApp message for
 each parent that the administrator opens and sends from the school phone.
@@ -66,3 +72,12 @@ The interface uses one brand colour taken from the school crest (royal blue), wa
 paper neutrals, Source Serif 4 for headings and Public Sans for text. Tokens live in
 `src/styles.css`; the app shell (sidebar, breadcrumb, page header, `Panel`) is in
 `src/components/`.
+
+## Timetable
+
+Super administrators and administrators can press **Create timetable automatically**
+(on the Access Control page or the Timetable page) once teachers have been assigned
+their classes and subjects. The builder never books a teacher in two classes at the
+same time and never gives a class two lessons at once; the database refuses clashes as
+well (migration `20261221180000_timetable_no_clashes.sql`). Teachers see their own week
+under Timetable.

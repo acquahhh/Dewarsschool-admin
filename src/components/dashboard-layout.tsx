@@ -1,18 +1,49 @@
 import { useState, type ReactNode } from "react";
-import { AppSidebar, TopBar } from "./app-sidebar";
+import { Loader2 } from "lucide-react";
+import { AppSidebar, TopBar, type Crumb } from "./app-sidebar";
+import { TeacherRail } from "./teacher-shell";
+import { useAuth, hasRole } from "@/hooks/use-auth";
+
+/** True for a signed-in teacher who is not also an administrator. */
+export function useTeacherMode() {
+  const { roles } = useAuth();
+  return hasRole(roles, "teacher") && !hasRole(roles, "admin", "super_admin");
+}
 
 export function DashboardLayout({
-  title, description, actions, children,
-}: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  title, description, actions, children, crumbs, hideHeader = false,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  /** Breadcrumb trail after the school name; defaults to the page's place in the menu. */
+  crumbs?: Crumb[];
+  hideHeader?: boolean;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { rolesLoaded } = useAuth();
+  const teacher = useTeacherMode();
+
+  if (!rolesLoaded) {
+    return (
+      <div className="flex min-h-screen bg-background">
+        <div className="hidden md:block w-[84px] bg-sidebar" />
+        <div className="flex-1 flex items-center justify-center text-muted-foreground"><Loader2 className="size-5 animate-spin" /></div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-background">
-      <AppSidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+      {teacher
+        ? <TeacherRail mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+        : <AppSidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />}
       <div className="flex-1 flex flex-col min-w-0">
-        <TopBar title={title} onMenu={() => setMobileOpen(true)} />
+        <TopBar title={title} crumbs={crumbs} onMenu={() => setMobileOpen(true)} />
         <main className="flex-1 overflow-auto">
           <div className="mx-auto w-full max-w-[1240px] px-4 md:px-8 py-6 md:py-8">
-            <PageHeader title={title} description={description} actions={actions} />
+            {!hideHeader && <PageHeader title={title} description={description} actions={actions} />}
             {children}
           </div>
         </main>
