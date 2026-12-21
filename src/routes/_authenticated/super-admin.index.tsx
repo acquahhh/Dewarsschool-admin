@@ -1,12 +1,30 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarRange, Sparkles } from "lucide-react";
 import { TimetableGenerator } from "@/components/timetable/timetable-generator";
+import { AdminAccounts } from "@/components/admin-accounts";
+import { hasRole, useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { DashboardLayout, Panel } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
 
-export const Route = createFileRoute("/_authenticated/super-admin/")({ component: SA });
+export const Route = createFileRoute("/_authenticated/super-admin/")({ component: AccessControl });
+
+/** Only the super administrator may open this page. */
+function AccessControl() {
+  const { roles, rolesLoaded } = useAuth();
+  if (rolesLoaded && !hasRole(roles, "super_admin")) {
+    return (
+      <DashboardLayout title="Access Control" description="This page is for the super administrator.">
+        <div className="bg-card border rounded-md p-8 text-center">
+          <p className="text-[15px]">Only the super administrator can manage administrators and school-wide access.</p>
+          <Link to="/dashboard" className="mt-4 inline-flex h-10 px-4 items-center rounded-md border text-sm font-medium hover:bg-muted">Back to dashboard</Link>
+        </div>
+      </DashboardLayout>
+    );
+  }
+  return <SA />;
+}
 
 function SA() {
   const [stats, setStats] = useState({ students: 0, teachers: 0, classes: 0, bills: 0, paid: 0, outstanding: 0, attendanceRate: 0 });
@@ -53,7 +71,8 @@ function SA() {
   const typeLabel: Record<string, string> = { tuition: "Tuition", books: "Books", transport: "Transport", meal: "Meals", misc: "Other" };
 
   return (
-    <DashboardLayout title="Access Control & Overview" description="School-wide figures for the super administrator.">
+    <DashboardLayout title="Access Control & Overview" description="Who can run the portal, and school-wide figures.">
+      <AdminAccounts />
       <div className="mb-6 bg-card border rounded-md p-5 flex flex-wrap items-center gap-4">
         <CalendarRange className="size-8 text-primary shrink-0" />
         <div className="flex-1 min-w-60">
