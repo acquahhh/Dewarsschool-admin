@@ -15,12 +15,35 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  // Arriving from a password-reset email: let the user choose a new password first.
+  const [resetting, setResetting] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) goNext();
+    const isReset =
+      new URLSearchParams(window.location.search).get("mode") === "reset" ||
+      window.location.hash.includes("type=recovery");
+    if (isReset) setResetting(true);
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setResetting(true);
     });
+    if (!isReset) {
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) goNext();
+      });
+    }
+    return () => sub.subscription.unsubscribe();
   }, [navigate]);
+
+  async function handleNewPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (password.length < 8) return toast.error("Use at least 8 characters");
+    setLoading(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setLoading(false);
+    if (error) return toast.error(error.message);
+    toast.success("Password updated");
+    navigate({ to: "/dashboard" });
+  }
 
   // Return to the page the user was trying to open, if it is one of ours.
   function goNext() {
@@ -56,6 +79,24 @@ function AuthPage() {
           </Link>
 
           <div className="bg-card border rounded-md p-6 sm:p-8">
+            {resetting ? (
+              <>
+                <h1 className="text-2xl">Choose a new password</h1>
+                <p className="mt-1 text-[14px] text-muted-foreground">Enter a new password for your account.</p>
+                <form onSubmit={handleNewPassword} className="mt-6 space-y-4">
+                  <div>
+                    <label htmlFor="newpw" className="text-[13px] font-medium">New password</label>
+                    <input id="newpw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password"
+                      className="mt-1.5 w-full h-11 px-3 rounded-md border border-input bg-card focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" />
+                  </div>
+                  <button type="submit" disabled={loading}
+                    className="w-full h-11 rounded-md bg-primary text-primary-foreground font-medium hover:bg-[var(--primary-hover)] disabled:opacity-60 flex items-center justify-center gap-2">
+                    {loading && <Loader2 className="size-4 animate-spin" />}
+                    Save password
+                  </button>
+                </form>
+              </>
+            ) : (<>
             <h1 className="text-2xl">Sign in</h1>
             <p className="mt-1 text-[14px] text-muted-foreground">Use the email and password issued by the school office.</p>
 
@@ -76,6 +117,7 @@ function AuthPage() {
                 Sign in
               </button>
             </form>
+            </>)}
           </div>
 
           <p className="mt-6 text-[13px] text-muted-foreground text-center">
