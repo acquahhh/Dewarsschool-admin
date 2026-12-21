@@ -3,7 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isEmail, toWhatsAppNumber } from "@/lib/contacts";
-import { termLabel } from "@/lib/results";
+import { ordinal, termLabel } from "@/lib/results";
 
 /*
  * Sending report cards to parents.
@@ -12,8 +12,14 @@ import { termLabel } from "@/lib/results";
  * Cloud API with an approved message template. Set these as Cloudflare secrets:
  *   RESEND_API_KEY, RESULTS_EMAIL_FROM            e.g. "Dewar's School <results@yourschool.com>"
  *   WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEMPLATE_NAME, WHATSAPP_TEMPLATE_LANG (default "en")
- * The template body takes three values: {{1}} student name, {{2}} term, {{3}} report link.
- * Without WhatsApp keys, the admin gets a ready-made WhatsApp link per parent to send by hand.
+ * Each parent gets their own child's results, sent to the WhatsApp number saved on that student.
+ * The approved template body takes five values, for example:
+ *   "Dear Parent, here are {{1}}'s results for {{2}} at Dewar's School: {{3}}. {{4}}.
+ *    See the full report card: {{5}}"
+ *   {{1}} student name, {{2}} term, {{3}} subjects with scores and grades ("Mathematics 78 (B) · English 65 (C)"),
+ *   {{4}} average and class position ("Average 71.5 · 3rd of 28"), {{5}} private report link.
+ * All messages in a batch are sent at the same time, and the admin's page sends several batches
+ * at once. Without WhatsApp keys, the admin gets a ready-made WhatsApp link per parent instead.
  *
  * Every check is repeated here on the server: only administrators can send, only approved
  * results go out, and nothing is sent for a student who owes fees.
@@ -74,7 +80,7 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
       db.from("students").select("*").in("id", ids),
       db
         .from("results")
-        .select("student_id, subject_id, total_score, grade, status")
+        .select("student_id, subject_id, class_id, total_score, grade, status")
         .eq("trimester", data.trimester)
         .eq("academic_year", data.academic_year)
         .in("student_id", ids),
@@ -85,7 +91,7 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
     if (resRes.error) throw new Error(resRes.error.message);
 
     const students = (stuRes.data ?? []) as unknown as StudentRow[];
-    const results = (resRes.data ?? []) as { student_id: string; subject_id: string; total_score: number | null; grade: string | null; status?: string }[];
+    const results = (resRes.data ?? []) as { student_id: string; subject_id: string; class_id: string | null; total_score: number | null; grade: string | null; status?: string }[];
     const subjectName = new Map((subRes.data ?? []).map((s) => [s.id, s.name]));
     const owedBy = new Map<string, number>();
     for (const b of billRes.data ?? []) {
@@ -122,6 +128,21 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
       .select("id, student_id, token");
     if (relErr) throw new Error(relErr.message);
 
+    const positions = await classPositions(db, data.trimester, data.academic_year, eligible.flatMap((e) => e.rows.map((r) => r.class_id)));
+    const summaryOf = (e: (typeof eligible)[number]) => {
+      const rows = e.rows
+        .map((r) => ({ subject: subjectName.get(r.subject_id) ?? "Subject", total: r.total_score, grade: r.grade }))
+        .sort((a, b) => a.subject.localeCompare(b.subject));
+      const totals = rows.map((r) => Number(r.total ?? 0));
+      const average = totals.length ? (totals.reduce((a, b) => a + b, 0) / totals.length).toFixed(1) : "—";
+      const pos = positions.get(e.s.id);
+      return {
+        rows,
+        line: rows.map((r) => `${r.subject} ${r.total ?? "—"}${r.grade ? ` (${r.grade})` : ""}`).join(" · "),
+        overall: `Average ${average}${pos ? ` · ${ordinal(pos.pos)} of ${pos.of} in class` : ""}`,
+      };
+    };
+
     const origin = new URL(getRequest().url).origin;
     const term = `${termLabel(data.trimester)} ${data.academic_year}`;
     const cfg = setup();
@@ -132,7 +153,7 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
       const link = `${origin}/report/${rel.token}`;
       const out: SendOutcome = { student_id: e.s.id, outcome: "sent", link };
       outcomes.push(out);
-      return { ...e, rel, link, out };
+      return { ...e, rel, link, out, sum: summaryOf(e) };
     });
 
     // ---- Email (one batch request) ----
@@ -146,8 +167,8 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
           from,
           to: [i.email!],
           subject: `${i.s.full_name}'s ${term} report card`,
-          html: emailHtml({ parent: i.s.parent_name, student: i.s.full_name, term, link: i.link, rows: i.rows.map((r) => ({ subject: subjectName.get(r.subject_id) ?? "Subject", total: r.total_score, grade: r.grade })) }),
-          text: messageText(i.s.parent_name, i.s.full_name, term, i.link),
+          html: emailHtml({ parent: i.s.parent_name, student: i.s.full_name, term, link: i.link, rows: i.sum.rows, overall: i.sum.overall }),
+          text: messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum),
         }));
         let error: string | undefined;
         try {
@@ -173,7 +194,7 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
         .filter((i) => i.wa)
         .map(async (i) => {
           if (!cfg.whatsapp) {
-            i.out.whatsapp_link = `https://wa.me/${i.wa}?text=${encodeURIComponent(messageText(i.s.parent_name, i.s.full_name, term, i.link))}`;
+            i.out.whatsapp_link = `https://wa.me/${i.wa}?text=${encodeURIComponent(messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum))}`;
             deliveries.push({ release_id: i.rel.id, channel: "whatsapp", recipient: i.wa!, status: "manual", error: null });
             return;
           }
@@ -193,8 +214,10 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
                     {
                       type: "body",
                       parameters: [
-                        { type: "text", text: i.s.full_name },
-                        { type: "text", text: term },
+                        { type: "text", text: param(i.s.full_name) },
+                        { type: "text", text: param(term) },
+                        { type: "text", text: param(i.sum.line, 700) },
+                        { type: "text", text: param(i.sum.overall) },
                         { type: "text", text: i.link },
                       ],
                     },
@@ -223,13 +246,59 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
     return { outcomes };
   });
 
-function messageText(parent: string | null, student: string, term: string, link: string) {
-  return `Dear ${parent?.trim() || "Parent/Guardian"},\n\n${student}'s ${term} report card from ${SCHOOL} is ready. View or download it here:\n${link}\n\nThank you.\n${SCHOOL}`;
+function messageText(parent: string | null, student: string, term: string, link: string, sum: { rows: { subject: string; total: number | null; grade: string | null }[]; overall: string }) {
+  const lines = sum.rows.map((r) => `• ${r.subject}: ${r.total ?? "—"}${r.grade ? ` (${r.grade})` : ""}`).join("\n");
+  return `Dear ${parent?.trim() || "Parent/Guardian"},\n\n${student}'s ${term} results from ${SCHOOL}:\n\n${lines}\n\n${sum.overall}\n\nFull report card:\n${link}\n\nThank you.\n${SCHOOL}`;
+}
+
+/** WhatsApp template values can't be empty or contain line breaks, tabs or long runs of spaces. */
+function param(text: string, max = 200) {
+  const clean = text.replace(/[\n\t]+/g, " ").replace(/ {4,}/g, "   ").trim() || "—";
+  return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+/** Each student's overall position in their class this term, ranked by average, as on the report card. */
+async function classPositions(db: any, trimester: string, year: string, classIds: (string | null)[]) {
+  const ids = [...new Set(classIds.filter(Boolean))] as string[];
+  const out = new Map<string, { pos: number; of: number }>();
+  if (ids.length === 0) return out;
+  const rows: { student_id: string; class_id: string; total_score: number | null }[] = [];
+  for (let from = 0; from < 5000; from += 1000) {
+    const { data, error } = await db
+      .from("results")
+      .select("student_id, class_id, total_score")
+      .eq("trimester", trimester)
+      .eq("academic_year", year)
+      .eq("status", "approved")
+      .in("class_id", ids)
+      .order("id")
+      .range(from, from + 999);
+    if (error) return out;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  const byClass = new Map<string, Map<string, number[]>>();
+  for (const r of rows) {
+    const c = byClass.get(r.class_id) ?? new Map<string, number[]>();
+    const list = c.get(r.student_id) ?? [];
+    list.push(Number(r.total_score ?? 0));
+    c.set(r.student_id, list);
+    byClass.set(r.class_id, c);
+  }
+  for (const students of byClass.values()) {
+    const avgs = [...students].map(([id, t]) => ({ id, avg: t.reduce((a, b) => a + b, 0) / t.length })).sort((a, b) => b.avg - a.avg);
+    avgs.forEach((a, i) => {
+      // Ties share a position, like rank() on the report card.
+      const pos = i > 0 && a.avg === avgs[i - 1].avg ? out.get(avgs[i - 1].id)!.pos : i + 1;
+      out.set(a.id, { pos, of: avgs.length });
+    });
+  }
+  return out;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-function emailHtml(p: { parent: string | null; student: string; term: string; link: string; rows: { subject: string; total: number | null; grade: string | null }[] }) {
+function emailHtml(p: { parent: string | null; student: string; term: string; link: string; overall: string; rows: { subject: string; total: number | null; grade: string | null }[] }) {
   const rows = [...p.rows]
     .sort((a, b) => a.subject.localeCompare(b.subject))
     .map(
@@ -258,6 +327,7 @@ ${rows}
 </table>
 </td></tr>
 <tr><td style="padding:24px 28px" align="left">
+<p style="margin:0 0 16px;font-size:14px;font-weight:600">${esc(p.overall)}</p>
 <a href="${esc(p.link)}" style="display:inline-block;background:#24318f;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:4px;font-weight:600;font-size:14px">View full report card</a>
 <p style="margin:16px 0 0;font-size:12px;color:#5b6170">The full report shows class scores, exam scores, positions and remarks, and can be printed or saved as a PDF.</p>
 </td></tr>

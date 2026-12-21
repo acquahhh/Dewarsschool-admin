@@ -1,6 +1,14 @@
 import type { Sub } from "./types";
 
 export function SubjectPicker({ subjects, value, onChange }: { subjects: Sub[]; value: string; onChange: (id: string) => void }) {
+  if (subjects.length === 1) {
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-[12px] font-medium text-muted-foreground">Subject</span>
+        <span className="h-10 flex items-center font-medium">{subjects[0].name}</span>
+      </div>
+    );
+  }
   return (
     <label className="flex flex-col gap-1">
       <span className="text-[12px] font-medium text-muted-foreground">Subject</span>

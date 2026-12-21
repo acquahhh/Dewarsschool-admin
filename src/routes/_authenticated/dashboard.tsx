@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { DashboardLayout, Panel } from "@/components/dashboard-layout";
+import { DashboardLayout, Panel, useTeacherMode } from "@/components/dashboard-layout";
+import { TeacherDashboard } from "@/components/teacher/teacher-dashboard";
 import { useAuth, hasRole } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
@@ -9,6 +10,14 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
+
+/** Teachers get their Canvas-style class cards; administrators get the school overview. */
+function Dashboard() {
+  const { rolesLoaded } = useAuth();
+  const teacher = useTeacherMode();
+  if (!rolesLoaded) return <DashboardLayout title="Dashboard"><span /></DashboardLayout>;
+  return teacher ? <TeacherDashboard /> : <AdminDashboard />;
+}
 
 type Student = { id: string; current_class_id: string | null; status: string; tuition_status: string };
 type Cls = { id: string; name: string };
@@ -23,7 +32,7 @@ const BRAND = "#24318f";
 const ghs = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { maximumFractionDigits: 0 })}`;
 const isoDaysAgo = (d: number) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 
-function Dashboard() {
+function AdminDashboard() {
   const { user, roles } = useAuth();
   const isAdmin = hasRole(roles, "admin", "super_admin");
 

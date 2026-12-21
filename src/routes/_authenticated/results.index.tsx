@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarDays, CheckSquare, FileText, PencilLine, Send } 
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
-import { TERMS, isSchemaMissing, yearOptions } from "@/lib/results";
+import { TERMS, currentTerm, isSchemaMissing, yearOptions } from "@/lib/results";
 import { useAuth, hasRole } from "@/hooks/use-auth";
 import { WeeklyTab } from "@/components/results/weekly-tab";
 import { ExamTab } from "@/components/results/exam-tab";
@@ -36,7 +36,7 @@ function Results() {
   const [myTeacherId, setMyTeacherId] = useState<string | null>(null);
   const [students, setStudents] = useState<Stu[]>([]);
   const [classId, setClassId] = useState("");
-  const [trimester, setTrimester] = useState("T1");
+  const [trimester, setTrimester] = useState(currentTerm());
   const [year, setYear] = useState(yearOptions()[0]);
   const [tab, setTab] = useState<Tab>("weekly");
   const [ready, setReady] = useState(false);

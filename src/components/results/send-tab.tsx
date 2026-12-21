@@ -29,6 +29,8 @@ type Row = {
 };
 
 const BATCH = 15;
+/** How many batches are sent at once. */
+const PARALLEL = 8;
 const PAGE = 1000;
 
 /** Supabase returns at most 1000 rows per request, so read big tables page by page. */
@@ -161,18 +163,28 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
     setOutcomes([]);
     setOpened(new Set());
     setProgress({ done: 0, total: list.length });
+    // Every batch goes out at the same time (a few requests in flight at once), so all parents
+    // get their child's results together instead of one after another.
     const all: SendOutcome[] = [];
-    for (let i = 0; i < list.length; i += BATCH) {
-      const chunk = list.slice(i, i + BATCH);
-      try {
-        const res = await send({ data: { trimester: trimester as "T1", academic_year: year, student_ids: chunk.map((r) => r.id) } });
-        all.push(...res.outcomes);
-      } catch (e) {
-        all.push(...chunk.map((r) => ({ student_id: r.id, outcome: "failed" as const, email: { to: r.email ?? "", ok: false, error: (e as Error).message } })));
+    const chunks: Row[][] = [];
+    for (let i = 0; i < list.length; i += BATCH) chunks.push(list.slice(i, i + BATCH));
+    let done = 0;
+    let next = 0;
+    const worker = async () => {
+      while (next < chunks.length) {
+        const chunk = chunks[next++];
+        try {
+          const res = await send({ data: { trimester: trimester as "T1", academic_year: year, student_ids: chunk.map((r) => r.id) } });
+          all.push(...res.outcomes);
+        } catch (e) {
+          all.push(...chunk.map((r) => ({ student_id: r.id, outcome: "failed" as const, email: { to: r.email ?? "", ok: false, error: (e as Error).message } })));
+        }
+        done += chunk.length;
+        setProgress({ done, total: list.length });
+        setOutcomes([...all]);
       }
-      setProgress({ done: Math.min(i + BATCH, list.length), total: list.length });
-      setOutcomes([...all]);
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(PARALLEL, chunks.length) }, worker));
     setProgress(null);
     const ok = all.filter((o) => o.outcome === "sent").length;
     const failed = all.filter((o) => o.outcome === "failed").length;
@@ -205,7 +217,7 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
           )}
           {!setup.whatsapp && (
             <p className="flex gap-2"><MessageCircle className="size-4 text-success shrink-0 mt-0.5" />
-              <span><strong>WhatsApp:</strong> after sending you'll get a one-tap WhatsApp message for each parent to send from the school's phone. Add the WhatsApp Business API secrets to send them automatically.</span></p>
+              <span><strong>WhatsApp:</strong> after sending you'll get a one-tap message for each parent, with their own child's results, to send from the school's phone. Add the WhatsApp Business API secrets so every parent's message goes out automatically at the same time.</span></p>
           )}
         </div>
       )}

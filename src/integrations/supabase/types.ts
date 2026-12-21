@@ -881,6 +881,7 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      replace_timetable: { Args: { _rows: Json }; Returns: number }
       student_balance: { Args: { _student_id: string }; Returns: number }
       teacher_can_edit_result: {
         Args: { _class_id: string; _subject_id: string; _user_id: string }
