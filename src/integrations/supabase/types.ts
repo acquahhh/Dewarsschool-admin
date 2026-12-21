@@ -318,9 +318,90 @@ export type Database = {
         }
         Relationships: []
       }
+      result_deliveries: {
+        Row: {
+          channel: string
+          created_at: string
+          created_by: string | null
+          error: string | null
+          id: string
+          recipient: string
+          release_id: string
+          status: string
+        }
+        Insert: {
+          channel: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          recipient: string
+          release_id: string
+          status: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          recipient?: string
+          release_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_deliveries_release_id_fkey"
+            columns: ["release_id"]
+            isOneToOne: false
+            referencedRelation: "result_releases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      result_releases: {
+        Row: {
+          academic_year: string
+          created_at: string
+          created_by: string | null
+          id: string
+          student_id: string
+          token: string
+          trimester: string
+        }
+        Insert: {
+          academic_year: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          student_id: string
+          token?: string
+          trimester: string
+        }
+        Update: {
+          academic_year?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          student_id?: string
+          token?: string
+          trimester?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "result_releases_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       results: {
         Row: {
           academic_year: string
+          approved_at: string | null
+          approved_by: string | null
           class_assessment: number | null
           class_id: string | null
           created_at: string
@@ -329,8 +410,10 @@ export type Database = {
           id: string
           position: number | null
           principal_remarks: string | null
+          status: string
           student_id: string
           subject_id: string
+          submitted_at: string | null
           teacher_id: string | null
           teacher_remarks: string | null
           total_score: number | null
@@ -339,6 +422,8 @@ export type Database = {
         }
         Insert: {
           academic_year: string
+          approved_at?: string | null
+          approved_by?: string | null
           class_assessment?: number | null
           class_id?: string | null
           created_at?: string
@@ -347,16 +432,19 @@ export type Database = {
           id?: string
           position?: number | null
           principal_remarks?: string | null
+          status?: string
           student_id: string
           subject_id: string
+          submitted_at?: string | null
           teacher_id?: string | null
           teacher_remarks?: string | null
-          total_score?: number | null
           trimester: string
           updated_at?: string
         }
         Update: {
           academic_year?: string
+          approved_at?: string | null
+          approved_by?: string | null
           class_assessment?: number | null
           class_id?: string | null
           created_at?: string
@@ -365,11 +453,12 @@ export type Database = {
           id?: string
           position?: number | null
           principal_remarks?: string | null
+          status?: string
           student_id?: string
           subject_id?: string
+          submitted_at?: string | null
           teacher_id?: string | null
           teacher_remarks?: string | null
-          total_score?: number | null
           trimester?: string
           updated_at?: string
         }
@@ -423,6 +512,7 @@ export type Database = {
           parent_email: string | null
           parent_name: string | null
           parent_phone: string | null
+          parent_whatsapp: string | null
           photo_url: string | null
           previous_class_id: string | null
           promotion_history: Json | null
@@ -450,6 +540,7 @@ export type Database = {
           parent_email?: string | null
           parent_name?: string | null
           parent_phone?: string | null
+          parent_whatsapp?: string | null
           photo_url?: string | null
           previous_class_id?: string | null
           promotion_history?: Json | null
@@ -477,6 +568,7 @@ export type Database = {
           parent_email?: string | null
           parent_name?: string | null
           parent_phone?: string | null
+          parent_whatsapp?: string | null
           photo_url?: string | null
           previous_class_id?: string | null
           promotion_history?: Json | null
@@ -700,11 +792,86 @@ export type Database = {
         }
         Relationships: []
       }
+      weekly_assessments: {
+        Row: {
+          academic_year: string
+          class_id: string | null
+          created_at: string
+          id: string
+          max_score: number
+          recorded_by: string | null
+          score: number
+          student_id: string
+          subject_id: string
+          trimester: string
+          updated_at: string
+          week_no: number
+        }
+        Insert: {
+          academic_year: string
+          class_id?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          recorded_by?: string | null
+          score: number
+          student_id: string
+          subject_id: string
+          trimester: string
+          updated_at?: string
+          week_no: number
+        }
+        Update: {
+          academic_year?: string
+          class_id?: string | null
+          created_at?: string
+          id?: string
+          max_score?: number
+          recorded_by?: string | null
+          score?: number
+          student_id?: string
+          subject_id?: string
+          trimester?: string
+          updated_at?: string
+          week_no?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_assessments_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_assessments_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "weekly_assessments_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      admin_confirm_user: { Args: { _user_id: string }; Returns: undefined }
+      admin_delete_user: { Args: { _user_id: string }; Returns: undefined }
+      admin_set_user_password: {
+        Args: { _password: string; _user_id: string }
+        Returns: undefined
+      }
+      get_report_card: { Args: { _token: string }; Returns: Json }
+      grade_for: { Args: { _score: number }; Returns: string }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -714,6 +881,7 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      student_balance: { Args: { _student_id: string }; Returns: number }
       teacher_can_edit_result: {
         Args: { _class_id: string; _subject_id: string; _user_id: string }
         Returns: boolean

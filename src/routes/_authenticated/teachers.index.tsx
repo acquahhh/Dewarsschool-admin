@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 import { Plus, Search, Loader2, Copy, Image as ImageIcon, Trash2, KeyRound, Users as UsersIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { createTeacherAccount, deleteTeacher, resetTeacherPassword } from "@/lib/admin.functions";
@@ -37,7 +38,7 @@ function Teachers() {
       supabase.from("teacher_assignments").select("*"),
     ]);
     setRows((t.data as Teacher[]) ?? []);
-    setClasses((c.data as Cls[]) ?? []);
+    setClasses(sortClasses(c.data as Cls[]));
     setSubjects((s.data as Sub[]) ?? []);
     setAssigns((a.data as Assign[]) ?? []);
     setLoading(false);
@@ -65,8 +66,12 @@ function Teachers() {
     if (!confirm(`Reset login password for ${t.full_name}?`)) return;
     try {
       const res = await reset({ data: { teacher_id: t.id } });
-      setCredentials({ email: res.email, password: res.password });
-      toast.success("Password reset");
+      if (res.emailed || !res.password) {
+        toast.success(`A password reset link was emailed to ${res.email}`);
+      } else {
+        setCredentials({ email: res.email, password: res.password });
+        toast.success("Password reset");
+      }
     } catch (e) { toast.error((e as Error).message); }
   }
 
@@ -161,6 +166,7 @@ function NewTeacherDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         salary: f.salary ? Number(f.salary) : null,
       }});
       toast.success(`Teacher account created (${res.employee_id})`);
+      if (res.needsConfirm) toast.info("The teacher must click the confirmation link sent to their email before signing in.");
       onCreated(res);
     } catch (err) { toast.error((err as Error).message); }
     finally { setBusy(false); }

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 import { Plus, Loader2, Pencil, Trash2, Users as UsersIcon, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth, hasRole } from "@/hooks/use-auth";
@@ -35,7 +36,7 @@ function Classes() {
       supabase.from("teacher_assignments").select("*"),
       supabase.from("students").select("current_class_id"),
     ]);
-    setRows((c.data as Cls[]) ?? []);
+    setRows(sortClasses(c.data as Cls[]));
     setTeachers((t.data as T[]) ?? []);
     setSubjects((sub.data as Sub[]) ?? []);
     setAssigns((a.data as Assign[]) ?? []);

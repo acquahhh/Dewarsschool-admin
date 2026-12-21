@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
+import { sortClasses } from "@/lib/classes";
 import { toast } from "sonner";
 import { Save } from "lucide-react";
 import { useAuth, hasRole } from "@/hooks/use-auth";
@@ -34,7 +35,7 @@ function Attendance() {
         supabase.from("classes").select("id, name").order("name"),
         supabase.from("teacher_assignments").select("id, teacher_id, class_id"),
       ]);
-      setClasses((c.data as Cls[]) ?? []);
+      setClasses(sortClasses(c.data as Cls[]));
       setAssigns((a.data as Assign[]) ?? []);
       if (user) {
         const { data: t } = await supabase.from("teachers").select("id").eq("user_id", user.id).maybeSingle();
