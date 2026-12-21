@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isEmail, toWhatsAppNumber } from "@/lib/contacts";
+import { supabaseUrl } from "@/integrations/supabase/client.server";
 import { ordinal, termLabel } from "@/lib/results";
 
 /*
@@ -13,11 +14,13 @@ import { ordinal, termLabel } from "@/lib/results";
  *   RESEND_API_KEY, RESULTS_EMAIL_FROM            e.g. "Dewar's School <results@yourschool.com>"
  *   WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_TEMPLATE_NAME, WHATSAPP_TEMPLATE_LANG (default "en")
  * Each parent gets their own child's results, sent to the WhatsApp number saved on that student.
- * The approved template body takes five values, for example:
- *   "Dear Parent, here are {{1}}'s results for {{2}} at Dewar's School: {{3}}. {{4}}.
- *    See the full report card: {{5}}"
- *   {{1}} student name, {{2}} term, {{3}} subjects with scores and grades ("Mathematics 78 (B) · English 65 (C)"),
- *   {{4}} average and class position ("Average 71.5 · 3rd of 28"), {{5}} private report link.
+ * Each parent receives the report card as a PDF. The admin's browser builds the PDFs and stores
+ * them as report-cards/<token>.pdf (the server plan has too little CPU time to make PDFs).
+ * The approved WhatsApp template has a DOCUMENT header (the PDF) and a body with four values:
+ *   "Dear Parent, please find attached {{1}}'s report card for {{2}} from Dewar's School.
+ *    {{3}}. You can also view it online: {{4}}"
+ *   {{1}} student name, {{2}} term, {{3}} average and class position ("Average 71.5 · 3rd of 28 in class"),
+ *   {{4}} private report link.
  * All messages in a batch are sent at the same time, and the admin's page sends several batches
  * at once. Without WhatsApp keys, the admin gets a ready-made WhatsApp link per parent instead.
  *
@@ -42,13 +45,19 @@ const SendInput = z.object({
   trimester: z.enum(["T1", "T2", "T3"]),
   academic_year: z.string().regex(/^\d{4}$/),
   student_ids: z.array(z.string().uuid()).min(1).max(15),
+  /** "prepare" checks who can receive results and makes their private links, without sending. */
+  stage: z.enum(["prepare", "send"]).default("send"),
+  /** Students whose PDF has been stored as report-cards/<token>.pdf. */
+  pdf_ids: z.array(z.string().uuid()).max(15).default([]),
 });
 
 export type SendOutcome = {
   student_id: string;
-  outcome: "sent" | "withheld" | "not_approved" | "no_contact" | "failed";
+  outcome: "ready" | "sent" | "withheld" | "not_approved" | "no_contact" | "failed";
   owed?: number;
   link?: string;
+  token?: string;
+  pdf_url?: string;
   email?: { to: string; ok: boolean; error?: string };
   whatsapp?: { to: string; ok: boolean; error?: string };
   /** A wa.me link with the message filled in, when the WhatsApp API isn't set up. */
@@ -144,6 +153,14 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
     };
 
     const origin = new URL(getRequest().url).origin;
+    if (data.stage === "prepare") {
+      for (const e of eligible) {
+        const rel = releases!.find((r) => r.student_id === e.s.id)!;
+        outcomes.push({ student_id: e.s.id, outcome: "ready", token: rel.token, link: `${origin}/report/${rel.token}` });
+      }
+      return { outcomes };
+    }
+    const storageBase = `${supabaseUrl()}/storage/v1/object/public/report-cards`;
     const term = `${termLabel(data.trimester)} ${data.academic_year}`;
     const cfg = setup();
     const deliveries: { release_id: string; channel: "email" | "whatsapp"; recipient: string; status: "sent" | "failed" | "manual"; error: string | null }[] = [];
@@ -151,9 +168,11 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
     const items = eligible.map((e) => {
       const rel = releases!.find((r) => r.student_id === e.s.id)!;
       const link = `${origin}/report/${rel.token}`;
-      const out: SendOutcome = { student_id: e.s.id, outcome: "sent", link };
+      const pdf = data.pdf_ids.includes(e.s.id) ? `${storageBase}/${rel.token}.pdf` : null;
+      const out: SendOutcome = { student_id: e.s.id, outcome: "sent", link, token: rel.token, pdf_url: pdf ?? undefined };
       outcomes.push(out);
-      return { ...e, rel, link, out, sum: summaryOf(e) };
+      const fileName = `${e.s.full_name.replace(/[^\w .-]/g, "").trim() || "Student"} - ${term} report card.pdf`;
+      return { ...e, rel, link, pdf, fileName, out, sum: summaryOf(e) };
     });
 
     // ---- Email (one batch request) ----
@@ -168,7 +187,8 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
           to: [i.email!],
           subject: `${i.s.full_name}'s ${term} report card`,
           html: emailHtml({ parent: i.s.parent_name, student: i.s.full_name, term, link: i.link, rows: i.sum.rows, overall: i.sum.overall }),
-          text: messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum),
+          text: messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum, i.pdf),
+          ...(i.pdf ? { attachments: [{ filename: i.fileName, path: i.pdf }] } : {}),
         }));
         let error: string | undefined;
         try {
@@ -194,11 +214,16 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
         .filter((i) => i.wa)
         .map(async (i) => {
           if (!cfg.whatsapp) {
-            i.out.whatsapp_link = `https://wa.me/${i.wa}?text=${encodeURIComponent(messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum))}`;
+            i.out.whatsapp_link = `https://wa.me/${i.wa}?text=${encodeURIComponent(messageText(i.s.parent_name, i.s.full_name, term, i.link, i.sum, i.pdf))}`;
             deliveries.push({ release_id: i.rel.id, channel: "whatsapp", recipient: i.wa!, status: "manual", error: null });
             return;
           }
           let error: string | undefined;
+          if (!i.pdf) {
+            i.out.whatsapp = { to: i.wa!, ok: false, error: "The PDF could not be prepared, so WhatsApp was not sent" };
+            deliveries.push({ release_id: i.rel.id, channel: "whatsapp", recipient: i.wa!, status: "failed", error: i.out.whatsapp.error! });
+            return;
+          }
           try {
             const res = await fetch(`https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`, {
               method: "POST",
@@ -212,11 +237,14 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
                   language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "en" },
                   components: [
                     {
+                      type: "header",
+                      parameters: [{ type: "document", document: { link: i.pdf, filename: i.fileName } }],
+                    },
+                    {
                       type: "body",
                       parameters: [
                         { type: "text", text: param(i.s.full_name) },
                         { type: "text", text: param(term) },
-                        { type: "text", text: param(i.sum.line, 700) },
                         { type: "text", text: param(i.sum.overall) },
                         { type: "text", text: i.link },
                       ],
@@ -246,7 +274,10 @@ export const sendResultsBatch = createServerFn({ method: "POST" })
     return { outcomes };
   });
 
-function messageText(parent: string | null, student: string, term: string, link: string, sum: { rows: { subject: string; total: number | null; grade: string | null }[]; overall: string }) {
+function messageText(parent: string | null, student: string, term: string, link: string, sum: { rows: { subject: string; total: number | null; grade: string | null }[]; overall: string }, pdf?: string | null) {
+  if (pdf) {
+    return `Dear ${parent?.trim() || "Parent/Guardian"},\n\n${student}'s ${term} report card from ${SCHOOL} is ready.\n\nReport card (PDF):\n${pdf}\n\n${sum.overall}\n\nThank you.\n${SCHOOL}`;
+  }
   const lines = sum.rows.map((r) => `• ${r.subject}: ${r.total ?? "—"}${r.grade ? ` (${r.grade})` : ""}`).join("\n");
   return `Dear ${parent?.trim() || "Parent/Guardian"},\n\n${student}'s ${term} results from ${SCHOOL}:\n\n${lines}\n\n${sum.overall}\n\nFull report card:\n${link}\n\nThank you.\n${SCHOOL}`;
 }

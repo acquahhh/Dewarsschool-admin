@@ -1,13 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle2, Loader2, Mail, MessageCircle, Send, Wallet, UserX, Clock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Loader2, Mail, MessageCircle, Send, Wallet, UserX, Clock, FileText, Share2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { isEmail, toWhatsAppNumber } from "@/lib/contacts";
 import { termLabel, statusOf } from "@/lib/results";
 import { getSendingSetup, sendResultsBatch, type SendOutcome } from "@/lib/results.functions";
 import { sortClasses } from "@/lib/classes";
 import type { Cls } from "./types";
+import type { ReportCardData } from "./report-card";
+import { buildReportPdf, reportFileName } from "@/lib/report-pdf";
+
+type Pdf = { file: File; url: string };
+
+/** Build a student's report card PDF from the same data the parent's link shows, and store it. */
+async function makeAndStorePdf(token: string, link: string): Promise<File> {
+  const { data, error } = await supabase.rpc("get_report_card", { _token: token });
+  if (error) throw new Error(error.message);
+  const card = data as unknown as ({ found: boolean; withheld?: boolean } & ReportCardData);
+  if (!card?.found || card.withheld) throw new Error("Report card not available");
+  const bytes = await buildReportPdf(card, { link });
+  const file = new File([bytes as unknown as BlobPart], reportFileName(card), { type: "application/pdf" });
+  const { error: upErr } = await supabase.storage.from("report-cards").upload(`${token}.pdf`, file, { upsert: true, contentType: "application/pdf" });
+  if (upErr) throw new Error(upErr.message);
+  return file;
+}
 
 type Category = "ready" | "withheld" | "not_approved" | "no_contact";
 type Row = {
@@ -63,6 +80,9 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcomes, setOutcomes] = useState<SendOutcome[]>([]);
   const [opened, setOpened] = useState<Set<string>>(new Set());
+  const pdfs = useRef(new Map<string, Pdf>());
+  const canShareFiles = typeof navigator !== "undefined" && !!navigator.canShare &&
+    navigator.canShare({ files: [new File([""], "x.pdf", { type: "application/pdf" })] });
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -166,6 +186,7 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
     // Every batch goes out at the same time (a few requests in flight at once), so all parents
     // get their child's results together instead of one after another.
     const all: SendOutcome[] = [];
+    let pdfError: string | null = null;
     const chunks: Row[][] = [];
     for (let i = 0; i < list.length; i += BATCH) chunks.push(list.slice(i, i + BATCH));
     let done = 0;
@@ -173,9 +194,32 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
     const worker = async () => {
       while (next < chunks.length) {
         const chunk = chunks[next++];
+        const base = { trimester: trimester as "T1", academic_year: year };
         try {
-          const res = await send({ data: { trimester: trimester as "T1", academic_year: year, student_ids: chunk.map((r) => r.id) } });
-          all.push(...res.outcomes);
+          // 1. Check who can receive results and get their private links.
+          const prep = await send({ data: { ...base, student_ids: chunk.map((r) => r.id), stage: "prepare" } });
+          all.push(...prep.outcomes.filter((o) => o.outcome !== "ready"));
+          const ready = prep.outcomes.filter((o) => o.outcome === "ready" && o.token);
+          if (ready.length) {
+            // 2. Make each student's PDF report card and store it.
+            const pdfIds = (
+              await Promise.all(
+                ready.map(async (o) => {
+                  try {
+                    const file = await makeAndStorePdf(o.token!, o.link!);
+                    pdfs.current.set(o.student_id, { file, url: URL.createObjectURL(file) });
+                    return o.student_id;
+                  } catch (e) {
+                    pdfError ??= (e as Error).message;
+                    return null;
+                  }
+                }),
+              )
+            ).filter((x): x is string => !!x);
+            // 3. Send: every parent gets their own child's PDF.
+            const res = await send({ data: { ...base, student_ids: ready.map((o) => o.student_id), pdf_ids: pdfIds } });
+            all.push(...res.outcomes);
+          }
         } catch (e) {
           all.push(...chunk.map((r) => ({ student_id: r.id, outcome: "failed" as const, email: { to: r.email ?? "", ok: false, error: (e as Error).message } })));
         }
@@ -186,6 +230,11 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
     };
     await Promise.all(Array.from({ length: Math.min(PARALLEL, chunks.length) }, worker));
     setProgress(null);
+    if (pdfError) {
+      toast.error(/bucket|not found/i.test(pdfError)
+        ? "PDF report cards couldn't be saved. Run the database update 20261222120000_report_card_pdfs.sql in Supabase."
+        : `Some PDF report cards couldn't be made: ${pdfError}`);
+    }
     const ok = all.filter((o) => o.outcome === "sent").length;
     const failed = all.filter((o) => o.outcome === "failed").length;
     if (failed) toast.error(`${failed} could not be sent. See the details below.`);
@@ -217,7 +266,7 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
           )}
           {!setup.whatsapp && (
             <p className="flex gap-2"><MessageCircle className="size-4 text-success shrink-0 mt-0.5" />
-              <span><strong>WhatsApp:</strong> after sending you'll get a one-tap message for each parent, with their own child's results, to send from the school's phone. Add the WhatsApp Business API secrets so every parent's message goes out automatically at the same time.</span></p>
+              <span><strong>WhatsApp:</strong> after sending you'll get a Send PDF button for each parent, with their own child's report card, to send from the school's phone. Add the WhatsApp Business API secrets so every parent's PDF goes out automatically at the same time.</span></p>
           )}
         </div>
       )}
@@ -260,21 +309,50 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
         <div className="bg-card border rounded-md">
           <div className="px-4 py-3 border-b flex items-center justify-between gap-3">
             <h3 className="text-[15px] flex items-center gap-2"><MessageCircle className="size-4 text-success" /> WhatsApp messages to send ({opened.size}/{waLinks.length} opened)</h3>
-            <span className="text-[12px] text-muted-foreground">Tap each one. WhatsApp opens with the message ready to send.</span>
+            <span className="text-[12px] text-muted-foreground">
+              {canShareFiles ? "Tap Send PDF, choose WhatsApp, then the parent." : "Tap each one. WhatsApp opens with the message and the PDF link ready to send."}
+            </span>
           </div>
           <ul className="divide-y max-h-80 overflow-auto">
             {waLinks.map((o) => (
               <li key={o.student_id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-[13px]">
                 <span className={opened.has(o.student_id) ? "text-muted-foreground line-through" : ""}>{nameOf(o.student_id)}</span>
-                <a
-                  href={o.whatsapp_link}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setOpened((s) => new Set(s).add(o.student_id))}
-                  className="h-8 px-3 rounded-md bg-success text-success-foreground text-[12px] font-medium inline-flex items-center gap-1.5"
-                >
-                  <MessageCircle className="size-3.5" /> Open WhatsApp
-                </a>
+                <span className="flex gap-2">
+                  {pdfs.current.get(o.student_id) && (
+                    <a
+                      href={pdfs.current.get(o.student_id)!.url}
+                      download={pdfs.current.get(o.student_id)!.file.name}
+                      className="h-8 px-2.5 rounded-md border text-[12px] inline-flex items-center gap-1.5 hover:bg-muted"
+                      title="Download the PDF"
+                    >
+                      <FileText className="size-3.5" /> PDF
+                    </a>
+                  )}
+                  {canShareFiles && pdfs.current.get(o.student_id) ? (
+                    <button
+                      onClick={async () => {
+                        const pdf = pdfs.current.get(o.student_id)!;
+                        try {
+                          await navigator.share({ files: [pdf.file], text: `${nameOf(o.student_id)}'s report card from Dewar's School.` });
+                          setOpened((s) => new Set(s).add(o.student_id));
+                        } catch { /* closed the share sheet */ }
+                      }}
+                      className="h-8 px-3 rounded-md bg-success text-success-foreground text-[12px] font-medium inline-flex items-center gap-1.5"
+                    >
+                      <Share2 className="size-3.5" /> Send PDF
+                    </button>
+                  ) : (
+                    <a
+                      href={o.whatsapp_link}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={() => setOpened((s) => new Set(s).add(o.student_id))}
+                      className="h-8 px-3 rounded-md bg-success text-success-foreground text-[12px] font-medium inline-flex items-center gap-1.5"
+                    >
+                      <MessageCircle className="size-3.5" /> Open WhatsApp
+                    </a>
+                  )}
+                </span>
               </li>
             ))}
           </ul>

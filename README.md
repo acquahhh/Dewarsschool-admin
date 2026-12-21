@@ -48,17 +48,24 @@ staff accounts go through admin-only database functions instead.
 | `RESULTS_EMAIL_FROM` | Sender, e.g. `Dewar's School <results@yourdomain.com>`. The domain must be verified in Resend |
 | `WHATSAPP_TOKEN` | WhatsApp Business Cloud API access token (optional) |
 | `WHATSAPP_PHONE_NUMBER_ID` | The sending number's ID from Meta (optional) |
-| `WHATSAPP_TEMPLATE_NAME` | An approved template with five values: `{{1}}` student name, `{{2}}` term, `{{3}}` subjects with scores and grades, `{{4}}` average and class position, `{{5}}` report link (optional) |
-| `WHATSAPP_TEMPLATE_LANG` | Template language code, default `en` |
+| `WHATSAPP_TEMPLATE_NAME` | The approved message template's name, e.g. `report_card` (optional) |
+| `WHATSAPP_TEMPLATE_LANG` | Template language code, default `en` (use `en_US` if that is what Meta shows) |
 
-Each parent receives only their own child's results, on the WhatsApp number saved on
-that student. With the WhatsApp secrets set, every message goes out at the same time
-when the administrator presses Send. A suitable template body (category Utility):
+Every parent receives their own child's report card **as a PDF**, on the WhatsApp number
+saved on that student. The administrator's browser builds the PDFs and stores them in the
+`report-cards` storage folder (migration `20261222120000_report_card_pdfs.sql`); emails get
+the same PDF attached. With the WhatsApp secrets set, all messages go out at the same time
+when the administrator presses Send.
 
-> Dear Parent, here are {{1}}'s results for {{2}} at Dewar's School: {{3}}. {{4}}. See the full report card: {{5}}
+The template (WhatsApp Manager → Message templates → Create, category **Utility**):
 
-Without the WhatsApp secrets, the portal prepares a ready-made WhatsApp message for
-each parent that the administrator opens and sends from the school phone.
+- **Header:** Document
+- **Body:** `Dear Parent, please find attached {{1}}'s report card for {{2}} from Dewar's School. {{3}}. You can also view it online: {{4}}`
+  - `{{1}}` student name, `{{2}}` term, `{{3}}` average and class position, `{{4}}` report link
+
+Without the WhatsApp secrets, the portal lists each parent with a **Send PDF** button
+(on a phone it opens the share sheet with the PDF attached: choose WhatsApp, then the
+parent) or, on a computer, a ready-made WhatsApp message with a link to the PDF.
 
 ## Database
 

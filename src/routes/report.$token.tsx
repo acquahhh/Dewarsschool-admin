@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, Printer, Wallet, FileQuestion } from "lucide-react";
+import { Download, Loader2, Printer, Wallet, FileQuestion } from "lucide-react";
+import { buildReportPdf, reportFileName } from "@/lib/report-pdf";
 import { supabase } from "@/integrations/supabase/client";
 import { ReportCard, ReportCardPrintStyles, type ReportCardData } from "@/components/results/report-card";
 import logo from "@/assets/dewars-logo.png";
@@ -43,9 +44,23 @@ function ParentReport() {
             <span className="font-display font-semibold">Dewar's School</span>
           </div>
           {data && data.found && !data.withheld && (
-            <button onClick={() => window.print()} className="h-9 px-3.5 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center gap-2">
-              <Printer className="size-4" /> Print or save PDF
-            </button>
+            <div className="flex gap-2">
+              <button onClick={() => window.print()} className="h-9 px-3 rounded-md border bg-card text-sm font-medium inline-flex items-center gap-2" aria-label="Print">
+                <Printer className="size-4" /> <span className="hidden sm:inline">Print</span>
+              </button>
+              <button
+                onClick={async () => {
+                  const bytes = await buildReportPdf(data, { link: window.location.href });
+                  const url = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: "application/pdf" }));
+                  const a = document.createElement("a");
+                  a.href = url; a.download = reportFileName(data); a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 10000);
+                }}
+                className="h-9 px-3.5 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center gap-2"
+              >
+                <Download className="size-4" /> Download PDF
+              </button>
+            </div>
           )}
         </div>
       </header>
