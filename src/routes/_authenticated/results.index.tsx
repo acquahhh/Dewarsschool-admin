@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CalendarDays, CheckSquare, FileText, PencilLine, Send } from "lucide-react";
+import { AlertTriangle, Archive, CalendarDays, CheckSquare, FileText, PencilLine, Send } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
@@ -11,10 +11,11 @@ import { ExamTab } from "@/components/results/exam-tab";
 import { ReviewTab } from "@/components/results/review-tab";
 import { ReportCardsTab } from "@/components/results/report-cards-tab";
 import { SendTab } from "@/components/results/send-tab";
+import { ArchiveTab } from "@/components/results/archive-tab";
 import type { Cls, ResultsCtx, Stu, Sub } from "@/components/results/types";
 
-type Tab = "weekly" | "exam" | "review" | "cards" | "send";
-const TAB_IDS: Tab[] = ["weekly", "exam", "review", "cards", "send"];
+type Tab = "weekly" | "exam" | "review" | "cards" | "send" | "archive";
+const TAB_IDS: Tab[] = ["weekly", "exam", "review", "cards", "send", "archive"];
 
 export const Route = createFileRoute("/_authenticated/results/")({
   component: Results,
@@ -24,13 +25,16 @@ export const Route = createFileRoute("/_authenticated/results/")({
 
 type Assign = { class_id: string; subject_id: string; teacher_id: string };
 
-const TABS: { id: Tab; label: string; icon: typeof CalendarDays; admin?: boolean }[] = [
-  { id: "weekly", label: "Weekly assessment", icon: CalendarDays },
-  { id: "exam", label: "Exam scores", icon: PencilLine },
-  { id: "review", label: "Review & approve", icon: CheckSquare, admin: true },
-  { id: "cards", label: "Report cards", icon: FileText, admin: true },
-  { id: "send", label: "Send to parents", icon: Send, admin: true },
+// Teachers enter scores; administrators review, approve, send and keep the archive.
+const TABS: { id: Tab; label: string; icon: typeof CalendarDays; who: "teacher" | "admin" }[] = [
+  { id: "weekly", label: "Class scores", icon: CalendarDays, who: "teacher" },
+  { id: "exam", label: "Exam scores", icon: PencilLine, who: "teacher" },
+  { id: "review", label: "Review & approve", icon: CheckSquare, who: "admin" },
+  { id: "cards", label: "Report cards", icon: FileText, who: "admin" },
+  { id: "send", label: "Send to parents", icon: Send, who: "admin" },
+  { id: "archive", label: "Archive", icon: Archive, who: "admin" },
 ];
+const isTeacherTab = (t: Tab) => t === "weekly" || t === "exam";
 
 function Results() {
   const { roles, user } = useAuth();
@@ -45,7 +49,7 @@ function Results() {
   const [trimester, setTrimester] = useState(currentTerm());
   const [year, setYear] = useState(yearOptions()[0]);
   const search = Route.useSearch();
-  const [tab, setTab] = useState<Tab>(search.tab ?? "weekly");
+  const [tab, setTab] = useState<Tab>(search.tab ?? (isAdmin ? "review" : "weekly"));
   const [ready, setReady] = useState(false);
   const [schemaMissing, setSchemaMissing] = useState(false);
 
@@ -69,12 +73,18 @@ function Results() {
     })();
   }, [user]);
 
-  const availableClasses = useMemo(() => {
-    if (isAdmin) return classes;
+  // Classes this person teaches. Score entry is always limited to these, administrators included.
+  const teachingClasses = useMemo(() => {
     if (!myTeacherId) return [];
     const ids = new Set(assigns.filter((a) => a.teacher_id === myTeacherId).map((a) => a.class_id));
     return classes.filter((c) => ids.has(c.id));
-  }, [classes, assigns, isAdmin, myTeacherId]);
+  }, [classes, assigns, myTeacherId]);
+  const teaches = teachingClasses.length > 0;
+
+  const availableClasses = useMemo(
+    () => (isTeacherTab(tab) || !isAdmin ? teachingClasses : classes),
+    [tab, isAdmin, teachingClasses, classes],
+  );
 
   useEffect(() => {
     if (!availableClasses.some((c) => c.id === classId)) setClassId(availableClasses[0]?.id ?? "");
@@ -82,10 +92,9 @@ function Results() {
 
   const availableSubjects = useMemo(() => {
     if (!classId) return [];
-    if (isAdmin) return subjects;
     const ids = new Set(assigns.filter((a) => a.teacher_id === myTeacherId && a.class_id === classId).map((a) => a.subject_id));
     return subjects.filter((s) => ids.has(s.id));
-  }, [subjects, assigns, classId, isAdmin, myTeacherId]);
+  }, [subjects, assigns, classId, myTeacherId]);
 
   useEffect(() => {
     if (!classId) { setStudents([]); return; }
@@ -112,7 +121,10 @@ function Results() {
     [classId, classes, trimester, year, students, availableSubjects, subjects, isAdmin],
   );
 
-  const tabs = TABS.filter((t) => !t.admin || isAdmin);
+  const tabs = TABS.filter((t) => (t.who === "admin" ? isAdmin : teaches));
+  useEffect(() => {
+    if (ready && !tabs.some((t) => t.id === tab) && tabs[0]) setTab(tabs[0].id);
+  }, [ready, tabs, tab]);
 
   if (ready && !isAdmin && availableClasses.length === 0) {
     return (
@@ -132,7 +144,7 @@ function Results() {
       title="Results & Report Cards"
       description={
         isAdmin
-          ? "Teachers record weekly class scores and exam scores. You review and approve them, then send report cards to parents."
+          ? "Teachers enter class scores and exam scores and submit them. You approve or decline each subject, then send the report cards to parents. Every approved report card is kept in the archive."
           : "Record each week's class scores, then the exam scores at the end of term, and submit them to the administrator."
       }
     >
@@ -147,7 +159,7 @@ function Results() {
       )}
 
       <div className="flex flex-wrap items-end gap-3 mb-5 print:hidden">
-        {tab !== "send" && (
+        {tab !== "send" && tab !== "archive" && (
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-muted-foreground">Class</span>
             <select value={classId} onChange={(e) => setClassId(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-card min-w-44">
@@ -188,11 +200,12 @@ function Results() {
         })}
       </nav>
 
-      {tab === "weekly" && <WeeklyTab ctx={ctx} />}
-      {tab === "exam" && <ExamTab ctx={ctx} />}
+      {tab === "weekly" && teaches && <WeeklyTab ctx={ctx} />}
+      {tab === "exam" && teaches && <ExamTab ctx={ctx} />}
       {tab === "review" && isAdmin && <ReviewTab ctx={ctx} />}
       {tab === "cards" && isAdmin && <ReportCardsTab ctx={ctx} />}
       {tab === "send" && isAdmin && <SendTab classes={classes} trimester={trimester} year={year} />}
+      {tab === "archive" && isAdmin && <ArchiveTab trimester={trimester} year={year} />}
     </DashboardLayout>
   );
 }

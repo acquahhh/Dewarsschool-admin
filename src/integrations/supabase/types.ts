@@ -359,6 +359,90 @@ export type Database = {
           },
         ]
       }
+      report_card_archive: {
+        Row: {
+          academic_year: string
+          archived_at: string
+          class_id: string | null
+          class_name: string | null
+          data: Json
+          id: string
+          student_code: string | null
+          student_id: string
+          student_name: string
+          trimester: string
+        }
+        Insert: {
+          academic_year: string
+          archived_at?: string
+          class_id?: string | null
+          class_name?: string | null
+          data: Json
+          id?: string
+          student_code?: string | null
+          student_id: string
+          student_name: string
+          trimester: string
+        }
+        Update: {
+          academic_year?: string
+          archived_at?: string
+          class_id?: string | null
+          class_name?: string | null
+          data?: Json
+          id?: string
+          student_code?: string | null
+          student_id?: string
+          student_name?: string
+          trimester?: string
+        }
+        Relationships: []
+      }
+      result_reviews: {
+        Row: {
+          academic_year: string
+          class_id: string
+          decision: string | null
+          id: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          subject_id: string
+          submitted_at: string | null
+          submitted_by: string | null
+          teacher_note: string | null
+          trimester: string
+        }
+        Insert: {
+          academic_year: string
+          class_id: string
+          decision?: string | null
+          id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          subject_id: string
+          submitted_at?: string | null
+          submitted_by?: string | null
+          teacher_note?: string | null
+          trimester: string
+        }
+        Update: {
+          academic_year?: string
+          class_id?: string
+          decision?: string | null
+          id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          subject_id?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
+          teacher_note?: string | null
+          trimester?: string
+        }
+        Relationships: []
+      }
       result_releases: {
         Row: {
           academic_year: string
@@ -882,6 +966,14 @@ export type Database = {
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       replace_timetable: { Args: { _rows: Json }; Returns: number }
+      review_subject_results: {
+        Args: { _academic_year: string; _class_id: string; _decision: string; _note?: string; _subject_id: string; _trimester: string }
+        Returns: number
+      }
+      save_submission_note: {
+        Args: { _academic_year: string; _class_id: string; _note: string; _subject_id: string; _trimester: string }
+        Returns: undefined
+      }
       student_balance: { Args: { _student_id: string }; Returns: number }
       teacher_can_edit_result: {
         Args: { _class_id: string; _subject_id: string; _user_id: string }

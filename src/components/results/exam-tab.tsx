@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Lock, Save, SendHorizontal } from "lucide-react";
+import { Loader2, Save, SendHorizontal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CA_MAX, EXAM_MAX, fmt, gradeOf, statusOf, type ResultStatus } from "@/lib/results";
 import { StatusBadge, SubjectPicker } from "./subject-picker";
+import { ReviewBanner, useResultReview } from "./review-status";
 import type { ResultsCtx } from "./types";
 
 type Row = { ca: number | null; exam: string; remarks: string; status: ResultStatus; origExam: string; origRemarks: string };
@@ -18,6 +19,9 @@ export function ExamTab({ ctx }: { ctx: ResultsCtx }) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<"" | "save" | "submit">("");
   const [reload, setReload] = useState(0);
+  const [note, setNote] = useState("");
+  const { review, reload: reloadReview } = useResultReview(ctx.classId, subjectId, ctx.trimester, ctx.year);
+  useEffect(() => setNote(review?.teacher_note ?? ""), [review?.teacher_note]);
 
   useEffect(() => {
     if (!ctx.subjects.some((s) => s.id === subjectId)) setSubjectId(ctx.subjects[0]?.id ?? "");
@@ -102,6 +106,13 @@ export function ExamTab({ ctx }: { ctx: ResultsCtx }) {
     const { error } = await supabase
       .from("results")
       .upsert(payload, { onConflict: "student_id,subject_id,trimester,academic_year" });
+    if (!error && submit) {
+      const { error: noteError } = await supabase.rpc("save_submission_note", {
+        _class_id: ctx.classId, _subject_id: subjectId, _trimester: ctx.trimester, _academic_year: ctx.year, _note: note,
+      });
+      if (noteError) toast.error(`Scores submitted, but the note was not saved: ${noteError.message}`);
+      reloadReview();
+    }
     setBusy("");
     if (error) return toast.error(error.message);
     toast.success(submit ? `Submitted ${payload.length} result(s) to the administrator` : "Saved");
@@ -134,14 +145,25 @@ export function ExamTab({ ctx }: { ctx: ResultsCtx }) {
       </div>
 
       <p className="text-[13px] text-muted-foreground">
-        Class assessment (out of {CA_MAX}) comes from the weekly scores. Enter the exam score out of {EXAM_MAX}. Submitted results
-        can still be corrected until the administrator approves them.
+        Class assessment (out of {CA_MAX}) comes from the weekly scores. Enter the exam score out of {EXAM_MAX} and a remark for each
+        student; the remark is printed on the report card. Submitting sends the class scores and exam scores to the administrator,
+        who approves them or returns them to you.
       </p>
 
-      {allApproved && (
-        <div className="rounded-md border border-success/30 bg-success/10 text-success text-[13px] px-4 py-2.5 flex items-center gap-2">
-          <Lock className="size-4" /> The administrator has approved these results. Ask them to return the subject if a correction is needed.
-        </div>
+      <ReviewBanner statuses={Object.values(rows).map((r) => r.status)} review={review} />
+
+      {!allApproved && (
+        <label className="block bg-card border rounded-md p-3">
+          <span className="text-[12px] font-medium text-muted-foreground">Note to the administrator (optional, sent with your submission)</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+            maxLength={500}
+            placeholder="e.g. Two pupils were absent for the exam and will write it next week."
+            className="mt-1 w-full p-2.5 rounded-md border border-input bg-card text-sm"
+          />
+        </label>
       )}
 
       <div className="bg-card border rounded-md overflow-hidden">
@@ -154,7 +176,7 @@ export function ExamTab({ ctx }: { ctx: ResultsCtx }) {
                 <th className="p-3 text-right w-32">Exam /{EXAM_MAX}</th>
                 <th className="p-3 text-right w-20">Total</th>
                 <th className="p-3 text-center w-16">Grade</th>
-                <th className="p-3 text-left">Teacher's remark</th>
+                <th className="p-3 text-left">Remark (on report card)</th>
                 <th className="p-3 text-center w-28">Status</th>
               </tr>
             </thead>
@@ -207,7 +229,7 @@ export function ExamTab({ ctx }: { ctx: ResultsCtx }) {
                           disabled={locked}
                           value={r.remarks}
                           maxLength={160}
-                          placeholder="Optional"
+                          placeholder="e.g. Good effort, keep it up"
                           onChange={(e) => set(s.id, { remarks: e.target.value })}
                           className="w-full h-9 px-2 rounded border border-input bg-card disabled:bg-muted/50"
                         />

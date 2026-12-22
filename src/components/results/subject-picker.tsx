@@ -33,6 +33,7 @@ export function StatusBadge({ status }: { status: string }) {
     draft: ["Draft", "bg-muted text-muted-foreground"],
     submitted: ["Submitted", "bg-primary/10 text-primary"],
     approved: ["Approved", "bg-success/15 text-success"],
+    returned: ["Returned", "bg-warning/15 text-warning"],
   };
   const [label, cls] = map[status] ?? map.draft;
   return <span className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded ${cls}`}>{label}</span>;

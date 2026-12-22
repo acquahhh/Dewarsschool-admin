@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Lock, Plus, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { CA_MAX, DEFAULT_WEEKLY_MAX, MAX_WEEKS, caFromWeekly, fmt, statusOf } from "@/lib/results";
+import { CA_MAX, DEFAULT_WEEKLY_MAX, MAX_WEEKS, caFromWeekly, fmt, statusOf, type ResultStatus } from "@/lib/results";
 import { StatusBadge, SubjectPicker } from "./subject-picker";
+import { ReviewBanner, useResultReview } from "./review-status";
 import type { ResultsCtx } from "./types";
 
 type Weekly = { id: string; student_id: string; week_no: number; score: number; max_score: number };
@@ -24,6 +25,7 @@ export function WeeklyTab({ ctx }: { ctx: ResultsCtx }) {
   const [original, setOriginal] = useState<Record<string, Weekly>>({});
   const [status, setStatus] = useState<Record<string, string>>({});
   const [reload, setReload] = useState(0);
+  const { review } = useResultReview(ctx.classId, subjectId, ctx.trimester, ctx.year);
 
   useEffect(() => {
     if (!ctx.subjects.some((s) => s.id === subjectId)) setSubjectId(ctx.subjects[0]?.id ?? "");
@@ -112,6 +114,7 @@ export function WeeklyTab({ ctx }: { ctx: ResultsCtx }) {
     return { upserts, deletes };
   }, [cells, original, weeks, maxByWeek, ctx.students, status]);
 
+  const allLocked = ctx.students.length > 0 && ctx.students.every((s) => status[s.id] === "approved");
   const dirty = changes.upserts.length + changes.deletes.length > 0;
 
   async function save() {
@@ -174,7 +177,11 @@ export function WeeklyTab({ ctx }: { ctx: ResultsCtx }) {
       <div className="flex flex-wrap items-end gap-3">
         <SubjectPicker subjects={ctx.subjects} value={subjectId} onChange={setSubjectId} />
         <div className="flex gap-2 ml-auto">
-          <button onClick={addWeek} className="h-10 px-3 rounded-md border bg-card text-sm inline-flex items-center gap-1.5 hover:bg-muted">
+          <button
+            onClick={addWeek}
+            disabled={allLocked}
+            className="h-10 px-3 rounded-md border bg-card text-sm inline-flex items-center gap-1.5 hover:bg-muted disabled:opacity-50"
+          >
             <Plus className="size-4" /> Add week
           </button>
           <button
@@ -190,8 +197,11 @@ export function WeeklyTab({ ctx }: { ctx: ResultsCtx }) {
 
       <p className="text-[13px] text-muted-foreground">
         Enter each week's class exercise or test score. The average of all weeks becomes the class assessment (out of {CA_MAX}) on
-        the term result. Set each week's maximum in the column heading.
+        the term result. Set each week's maximum in the column heading. When the term's scores are complete, submit them to the
+        administrator from Exam scores.
       </p>
+
+      <ReviewBanner statuses={Object.values(status) as ResultStatus[]} review={review} />
 
       <div className="bg-card border rounded-md overflow-hidden">
         <div className="overflow-x-auto">

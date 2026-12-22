@@ -58,7 +58,6 @@ export function useCourseProgress(courses: Course[], trimester: string, year: st
         const st = statusOf(x);
         p[k].results++;
         p[k][st]++;
-        if (st === "draft" && x.submitted_at) p[k].returned++;
       }
       const taken: Record<string, boolean> = {};
       for (const x of (a.data ?? []) as { student_id: string }[]) taken[classOf.get(x.student_id) ?? ""] = true;
