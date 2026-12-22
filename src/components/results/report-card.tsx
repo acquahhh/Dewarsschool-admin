@@ -30,7 +30,7 @@ export function ReportCard({ data, draft = false }: { data: ReportCardData; draf
     <article className="report-card relative bg-white text-[#1b1f2a] border rounded-md print:border-0 print:rounded-none overflow-hidden">
       {draft && (
         <div className="bg-warning/10 text-warning text-[12px] font-medium px-6 py-2 border-b print:border-b-0">
-          Draft: some results have not been approved yet. Parents only receive approved results.
+          Waiting for approval: some subjects on this card are submitted but not yet approved. Parents only receive approved results.
         </div>
       )}
       <div className="h-1.5 bg-primary print:bg-[#24318f]" />

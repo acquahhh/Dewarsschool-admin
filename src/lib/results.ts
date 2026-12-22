@@ -37,10 +37,10 @@ export const GRADE_MEANING: Record<string, string> = {
   F: "Fail",
 };
 
-/** Years offered in the term picker: this year and the two before it. */
+/** Years offered in the term picker: this year and the five before it, so old report cards stay reachable. */
 export function yearOptions() {
   const y = new Date().getFullYear();
-  return [String(y), String(y - 1), String(y - 2)];
+  return Array.from({ length: 6 }, (_, i) => String(y - i));
 }
 
 /** Class assessment out of CA_MAX from weekly scores: the average percentage, scaled. */
@@ -50,7 +50,7 @@ export function caFromWeekly(rows: { score: number; max_score: number }[]) {
   return Math.round(avg * CA_MAX * 100) / 100;
 }
 
-export type ResultStatus = "draft" | "submitted" | "approved";
+export type ResultStatus = "draft" | "submitted" | "approved" | "returned";
 
 export type ResultRow = {
   id: string;

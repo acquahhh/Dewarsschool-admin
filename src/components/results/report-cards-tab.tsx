@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Loader2, Printer, Save } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Printer, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { rankMap, statusOf, type ResultRow } from "@/lib/results";
 import { ReportCard, ReportCardPrintStyles, type ReportCardData } from "./report-card";
@@ -8,7 +8,8 @@ import type { ResultsCtx } from "./types";
 
 /** Preview and print each student's report card, and add the head teacher's remark. */
 export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
-  const [results, setResults] = useState<ResultRow[]>([]);
+  const [allResults, setResults] = useState<ResultRow[]>([]);
+  const [approving, setApproving] = useState(false);
   const [loading, setLoading] = useState(false);
   const [studentId, setStudentId] = useState(ctx.students[0]?.id ?? "");
   const [remark, setRemark] = useState("");
@@ -37,6 +38,39 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
       });
     return () => { cancelled = true; };
   }, [ctx.students, ctx.trimester, ctx.year, reload]);
+
+  // A report card forms as soon as a teacher submits; drafts and returned results stay off it.
+  const results = useMemo(
+    () => allResults.filter((r) => statusOf(r) === "submitted" || statusOf(r) === "approved"),
+    [allResults],
+  );
+  const pendingSubjects = useMemo(
+    () => [...new Set(results.filter((r) => statusOf(r) === "submitted").map((r) => r.subject_id))],
+    [results],
+  );
+  const notSubmitted = useMemo(
+    () =>
+      [...new Set(allResults.filter((r) => statusOf(r) === "draft" || statusOf(r) === "returned").map((r) => r.subject_id))]
+        .map((id) => ctx.allSubjects.find((s) => s.id === id)?.name)
+        .filter(Boolean) as string[],
+    [allResults, ctx.allSubjects],
+  );
+
+  async function approveClass() {
+    if (!confirm(`Approve ${pendingSubjects.length} submitted subject(s) for ${ctx.className}? Every report card in the class is updated.`)) return;
+    setApproving(true);
+    let n = 0;
+    for (const subjectId of pendingSubjects) {
+      const { data, error } = await supabase.rpc("review_subject_results", {
+        _class_id: ctx.classId, _subject_id: subjectId, _trimester: ctx.trimester, _academic_year: ctx.year, _decision: "approved",
+      });
+      if (error) toast.error(error.message);
+      else n += Number(data ?? 0);
+    }
+    setApproving(false);
+    if (n) toast.success(`Approved ${n} result(s). These report cards are saved in the archive and ready to send.`);
+    setReload((x) => x + 1);
+  }
 
   const { card, draft } = useMemo(() => {
     const student = ctx.students.find((s) => s.id === studentId);
@@ -80,7 +114,7 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
   useEffect(() => setRemark(card?.principal_remarks ?? ""), [card?.principal_remarks, studentId]);
 
   async function saveRemark() {
-    const ids = results.filter((r) => r.student_id === studentId).map((r) => r.id);
+    const ids = allResults.filter((r) => r.student_id === studentId).map((r) => r.id);
     if (ids.length === 0) return toast.error("This student has no results this term yet");
     setSaving(true);
     const { error } = await supabase.from("results").update({ principal_remarks: remark.trim() || null }).in("id", ids);
@@ -109,6 +143,28 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
       </div>
 
       <aside className="space-y-4 print:hidden lg:sticky lg:top-4">
+        <div className="bg-card border rounded-md p-4 space-y-2.5">
+          <div className="text-[12px] font-medium text-muted-foreground">Class approval</div>
+          {pendingSubjects.length > 0 ? (
+            <p className="text-[13px]">
+              {pendingSubjects.length} subject(s) submitted by teachers are waiting for your approval.
+            </p>
+          ) : (
+            <p className="text-[13px] text-muted-foreground">Nothing is waiting for approval.</p>
+          )}
+          {notSubmitted.length > 0 && (
+            <p className="text-[12px] text-muted-foreground">Not yet submitted: {notSubmitted.join(", ")}</p>
+          )}
+          <button
+            onClick={approveClass}
+            disabled={approving || pendingSubjects.length === 0}
+            className="w-full h-10 rounded-md bg-success text-success-foreground text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {approving ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />} Approve class report cards
+          </button>
+          <p className="text-[11px] text-muted-foreground">To send a subject back to its teacher, use Review &amp; approve.</p>
+        </div>
+
         <div className="bg-card border rounded-md p-4 space-y-3">
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-muted-foreground">Student</span>

@@ -5,9 +5,18 @@ import { supabase } from "@/integrations/supabase/client";
 import { CA_MAX, EXAM_MAX, fmt, statusOf, type ResultRow } from "@/lib/results";
 import { StatusBadge } from "./subject-picker";
 import type { ResultsCtx } from "./types";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Assign = { subject_id: string; teacher_id: string };
 type Teacher = { id: string; full_name: string };
+type ReviewRow = {
+  subject_id: string;
+  teacher_note: string | null;
+  submitted_at: string | null;
+  decision: string | null;
+  review_note: string | null;
+  reviewed_at: string | null;
+};
 
 /** The administrator checks each subject for the class, then approves it or returns it to the teacher. */
 export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
@@ -18,6 +27,9 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string>("");
   const [reload, setReload] = useState(0);
+  const [reviews, setReviews] = useState<ReviewRow[]>([]);
+  const [declining, setDeclining] = useState<{ id: string; name: string } | null>(null);
+  const [declineNote, setDeclineNote] = useState("");
 
   const studentIds = useMemo(() => ctx.students.map((s) => s.id), [ctx.students]);
 
@@ -36,13 +48,20 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
         : Promise.resolve({ data: [], error: null }),
       supabase.from("teacher_assignments").select("subject_id, teacher_id").eq("class_id", ctx.classId),
       supabase.from("teachers").select("id, full_name"),
-    ]).then(([r, a, t]) => {
+      supabase
+        .from("result_reviews")
+        .select("subject_id, teacher_note, submitted_at, decision, review_note, reviewed_at")
+        .eq("class_id", ctx.classId)
+        .eq("trimester", ctx.trimester)
+        .eq("academic_year", ctx.year),
+    ]).then(([r, a, t, v]) => {
       if (cancelled) return;
       setLoading(false);
       if (r.error) return toast.error(r.error.message);
       setResults((r.data ?? []) as ResultRow[]);
       setAssigns((a.data ?? []) as Assign[]);
       setTeachers((t.data ?? []) as Teacher[]);
+      setReviews((v.data ?? []) as ReviewRow[]);
     });
     return () => { cancelled = true; };
   }, [ctx.classId, ctx.trimester, ctx.year, studentIds, reload]);
@@ -66,46 +85,59 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
           rows,
           teacherNames,
           draft: count("draft"),
+          returned: count("returned"),
+          review: reviews.find((v) => v.subject_id === s.id) ?? null,
           submitted: count("submitted"),
           approved: count("approved"),
           avg,
         };
       });
-  }, [ctx.allSubjects, results, assigns, teachers]);
+  }, [ctx.allSubjects, results, assigns, teachers, reviews]);
 
   const pendingSubmitted = subjectRows.reduce((a, s) => a + s.submitted, 0);
 
-  async function setStatus(subjectIds: string[], to: "approved" | "draft", onlyFrom?: string[]) {
-    const ids = results
-      .filter((r) => subjectIds.includes(r.subject_id) && (!onlyFrom || onlyFrom.includes(statusOf(r))))
-      .map((r) => r.id);
-    if (ids.length === 0) return toast("Nothing to update");
-    const { error } = await supabase.from("results").update({ status: to }).in("id", ids);
-    if (error) return toast.error(error.message);
-    toast.success(to === "approved" ? `Approved ${ids.length} result(s)` : `Returned ${ids.length} result(s) to the teacher`);
-    setReload((n) => n + 1);
+  async function review(subjectId: string, decision: "approved" | "returned", note?: string) {
+    const { data, error } = await supabase.rpc("review_subject_results", {
+      _class_id: ctx.classId, _subject_id: subjectId, _trimester: ctx.trimester, _academic_year: ctx.year,
+      _decision: decision, _note: note,
+    });
+    if (error) { toast.error(error.message); return false; }
+    return Number(data ?? 0);
   }
 
   async function approveSubject(row: (typeof subjectRows)[number]) {
-    const unsent = row.draft;
-    if (unsent > 0 && !confirm(`${unsent} result(s) in ${row.subject.name} are still drafts the teacher hasn't submitted. Approve them anyway?`)) return;
     setBusy(row.subject.id);
-    await setStatus([row.subject.id], "approved", ["draft", "submitted"]);
+    const n = await review(row.subject.id, "approved");
     setBusy("");
+    if (n) {
+      toast.success(`Approved ${n} result(s) in ${row.subject.name}. Their report cards are updated.`);
+      setReload((x) => x + 1);
+    }
   }
 
-  async function returnSubject(row: (typeof subjectRows)[number]) {
-    if (!confirm(`Return ${row.subject.name} to the teacher for correction? Approved results become editable again.`)) return;
-    setBusy(row.subject.id);
-    await setStatus([row.subject.id], "draft", ["submitted", "approved"]);
+  async function confirmDecline() {
+    if (!declining) return;
+    if (!declineNote.trim()) return toast.error("Tell the teacher what needs correcting.");
+    setBusy(declining.id);
+    const n = await review(declining.id, "returned", declineNote.trim());
     setBusy("");
+    if (n) {
+      toast.success(`Returned ${declining.name} to the teacher with your note`);
+      setDeclining(null);
+      setDeclineNote("");
+      setReload((x) => x + 1);
+    }
   }
 
   async function approveAllSubmitted() {
-    if (!confirm(`Approve all ${pendingSubmitted} submitted result(s) for ${ctx.className}?`)) return;
+    const rows = subjectRows.filter((r) => r.submitted > 0);
+    if (!confirm(`Approve all ${pendingSubmitted} submitted result(s) in ${rows.length} subject(s) for ${ctx.className}?`)) return;
     setBusy("__all");
-    await setStatus(subjectRows.map((s) => s.subject.id), "approved", ["submitted"]);
+    let total = 0;
+    for (const r of rows) total += Number((await review(r.subject.id, "approved")) || 0);
     setBusy("");
+    toast.success(`Approved ${total} result(s). The class's report cards are ready to send.`);
+    setReload((x) => x + 1);
   }
 
   const nameOf = (id: string) => ctx.students.find((s) => s.id === id);
@@ -114,8 +146,8 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-muted-foreground max-w-2xl">
-          Check each subject's scores for {ctx.className}. Approve when they are correct, or return them to the teacher. Only
-          approved results appear on report cards sent to parents.
+          Teachers enter the class scores and exam scores and submit them. Check each submitted subject for {ctx.className}, then
+          approve it or decline it with a note telling the teacher what to correct. Approved subjects go onto the report cards.
         </p>
         <button
           onClick={approveAllSubmitted}
@@ -160,6 +192,14 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
                             {isOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
                             {row.subject.name}
                           </button>
+                          {row.review?.teacher_note && row.submitted > 0 && (
+                            <div className="mt-1 ml-5.5 text-[12px] text-muted-foreground max-w-sm">
+                              <span className="font-medium text-foreground">Teacher's note:</span> {row.review.teacher_note}
+                            </div>
+                          )}
+                          {row.review?.decision === "returned" && row.returned > 0 && row.review.review_note && (
+                            <div className="mt-1 ml-5.5 text-[12px] text-warning max-w-sm">You returned it: “{row.review.review_note}”</div>
+                          )}
                         </td>
                         <td className="p-3 text-muted-foreground">{row.teacherNames || "—"}</td>
                         <td className="p-3 text-right tabular-nums">
@@ -173,7 +213,8 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
                             ) : (
                               <>
                                 {row.submitted > 0 && <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">{row.submitted} submitted</span>}
-                                {row.draft > 0 && <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground">{row.draft} draft</span>}
+                                {row.returned > 0 && <span className="px-2 py-0.5 rounded bg-warning/15 text-warning font-medium">{row.returned} returned</span>}
+                                {row.draft > 0 && <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground">{row.draft} not submitted</span>}
                                 {row.approved > 0 && <span className="px-2 py-0.5 rounded bg-success/15 text-success">{row.approved} approved</span>}
                                 {row.rows.length === 0 && <span className="text-muted-foreground">Not started</span>}
                               </>
@@ -183,15 +224,16 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
                         <td className="p-3">
                           <div className="flex justify-end gap-1.5">
                             <button
-                              onClick={() => returnSubject(row)}
+                              onClick={() => { setDeclining({ id: row.subject.id, name: row.subject.name }); setDeclineNote(""); }}
                               disabled={!!busy || row.submitted + row.approved === 0}
                               className="h-8 px-2.5 rounded-md border text-[12px] inline-flex items-center gap-1 hover:bg-muted disabled:opacity-40"
                             >
-                              <Undo2 className="size-3.5" /> Return
+                              <Undo2 className="size-3.5" /> Decline
                             </button>
                             <button
                               onClick={() => approveSubject(row)}
-                              disabled={!!busy || row.draft + row.submitted === 0}
+                              disabled={!!busy || row.submitted === 0}
+                              title={row.submitted === 0 ? "Waiting for the teacher to submit" : undefined}
                               className="h-8 px-2.5 rounded-md bg-success text-success-foreground text-[12px] font-medium inline-flex items-center gap-1 disabled:opacity-40"
                             >
                               {busy === row.subject.id ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCircle2 className="size-3.5" />}
@@ -243,6 +285,36 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
           </table>
         </div>
       </div>
+
+      <Dialog open={!!declining} onOpenChange={(o) => { if (!o) setDeclining(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Decline {declining?.name}</DialogTitle>
+            <DialogDescription>
+              The results go back to the teacher to correct and submit again. They will see your note.
+            </DialogDescription>
+          </DialogHeader>
+          <textarea
+            autoFocus
+            rows={4}
+            maxLength={500}
+            value={declineNote}
+            onChange={(e) => setDeclineNote(e.target.value)}
+            placeholder="e.g. Kwesi's exam score looks too high. Please check it and add remarks for every student."
+            className="w-full p-2.5 rounded-md border border-input bg-card text-sm"
+          />
+          <DialogFooter>
+            <button onClick={() => setDeclining(null)} className="h-10 px-4 rounded-md border text-sm hover:bg-muted">Cancel</button>
+            <button
+              onClick={confirmDecline}
+              disabled={!!busy}
+              className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Undo2 className="size-4" />} Return to teacher
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
