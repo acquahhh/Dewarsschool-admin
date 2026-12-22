@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { LayoutDashboard, BookOpen, CalendarDays, LogOut, X } from "lucide-react";
+import { LayoutDashboard, BookOpen, CalendarDays, FileText, LogOut, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { initials } from "@/components/app-sidebar";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ const ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, match: ["/dashboard"] },
   { to: "/my-classes", label: "Classes", icon: BookOpen, match: ["/my-classes", "/teach"] },
   { to: "/timetable", label: "Timetable", icon: CalendarDays, match: ["/timetable"] },
+  { to: "/my-letters", label: "Letters", icon: FileText, match: ["/my-letters"] },
 ];
 
 export function TeacherRail({ mobileOpen = false, onClose }: { mobileOpen?: boolean; onClose?: () => void }) {

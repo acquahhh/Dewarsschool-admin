@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
-import { Plus, Loader2, Pencil, Trash2, Users as UsersIcon, X } from "lucide-react";
+import { Plus, Loader2, Pencil, Trash2, Users as UsersIcon, X, ChevronDown, ChevronRight } from "lucide-react";
+import { SearchBox, matchesStudent } from "@/components/search-box";
 import { toast } from "sonner";
 import { useAuth, hasRole } from "@/hooks/use-auth";
 
@@ -13,6 +14,7 @@ type Cls = { id: string; name: string; grade_level: string | null; homeroom_teac
 type T = { id: string; full_name: string };
 type Sub = { id: string; name: string; code: string | null };
 type Assign = { id: string; teacher_id: string; class_id: string; subject_id: string };
+type Stu = { id: string; full_name: string; student_id: string; current_class_id: string | null; status: string };
 
 function Classes() {
   const { roles } = useAuth();
@@ -22,6 +24,9 @@ function Classes() {
   const [subjects, setSubjects] = useState<Sub[]>([]);
   const [assigns, setAssigns] = useState<Assign[]>([]);
   const [studentCounts, setStudentCounts] = useState<Record<string, number>>({});
+  const [students, setStudents] = useState<Stu[]>([]);
+  const [query, setQuery] = useState("");
+  const [openClass, setOpenClass] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Cls | null>(null);
   const [assigning, setAssigning] = useState<Cls | null>(null);
@@ -34,14 +39,15 @@ function Classes() {
       supabase.from("teachers").select("id, full_name").order("full_name"),
       supabase.from("subjects").select("*").order("name"),
       supabase.from("teacher_assignments").select("*"),
-      supabase.from("students").select("current_class_id"),
+      supabase.from("students").select("id, full_name, student_id, current_class_id, status").order("full_name"),
     ]);
     setRows(sortClasses(c.data as Cls[]));
     setTeachers((t.data as T[]) ?? []);
     setSubjects((sub.data as Sub[]) ?? []);
     setAssigns((a.data as Assign[]) ?? []);
     const counts: Record<string, number> = {};
-    for (const s of (st.data as { current_class_id: string | null }[]) ?? []) {
+    setStudents((st.data as Stu[]) ?? []);
+    for (const s of (st.data as Stu[]) ?? []) {
       if (s.current_class_id) counts[s.current_class_id] = (counts[s.current_class_id] ?? 0) + 1;
     }
     setStudentCounts(counts);
@@ -63,6 +69,28 @@ function Classes() {
       {tab === "classes" && (
         <div className="space-y-5">
           {isAdmin && <NewClassCard onSaved={load} />}
+          <div className="space-y-2">
+            <SearchBox value={query} onChange={setQuery} placeholder="Find a student's class by name or ID" className="max-w-md" />
+            {query.trim() && (() => {
+              const found = students.filter((x) => matchesStudent(query, x)).slice(0, 30);
+              return (
+                <div className="bg-card border rounded-md divide-y max-w-2xl">
+                  {found.length === 0 ? (
+                    <div className="p-3 text-sm text-muted-foreground">No student matches “{query}”.</div>
+                  ) : found.map((x) => {
+                    const cls = rows.find((c) => c.id === x.current_class_id);
+                    return (
+                      <button key={x.id} onClick={() => { if (cls) { setOpenClass(cls.id); setQuery(""); } }}
+                        className="w-full p-3 flex items-center justify-between gap-3 text-left hover:bg-muted/40">
+                        <span><span className="font-medium">{x.full_name}</span> <span className="text-xs font-mono text-muted-foreground">{x.student_id}</span></span>
+                        <span className="text-sm">{cls ? <span className="text-primary">{cls.name} →</span> : <span className="text-muted-foreground">No class</span>}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </div>
           <div className="bg-card border rounded-md shadow-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-sm min-w-[640px]">
@@ -80,8 +108,13 @@ function Classes() {
                   {loading ? <tr><td colSpan={6} className="p-8 text-center"><Loader2 className="size-4 animate-spin inline" /></td></tr> :
                   rows.length === 0 ? <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">No classes yet.</td></tr> :
                   rows.map((c) => (
-                    <tr key={c.id} className="border-t hover:bg-muted/30">
-                      <td className="p-3 font-medium">{c.name}</td>
+                    <Fragment key={c.id}>
+                    <tr className="border-t hover:bg-muted/30">
+                      <td className="p-3 font-medium">
+                        <button onClick={() => setOpenClass(openClass === c.id ? null : c.id)} className="inline-flex items-center gap-1.5 hover:text-primary" aria-expanded={openClass === c.id}>
+                          {openClass === c.id ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />} {c.name}
+                        </button>
+                      </td>
                       <td className="p-3">{c.grade_level ?? "—"}</td>
                       <td className="p-3">{teachers.find((t) => t.id === c.homeroom_teacher_id)?.full_name ?? "—"}</td>
                       <td className="p-3 text-right">{studentCounts[c.id] ?? 0}</td>
@@ -107,6 +140,28 @@ function Classes() {
                         )}
                       </td>
                     </tr>
+                    {openClass === c.id && (
+                      <tr className="bg-muted/20">
+                        <td colSpan={6} className="px-3 pb-3">
+                          {(() => {
+                            const list = students.filter((x) => x.current_class_id === c.id);
+                            return list.length === 0 ? (
+                              <div className="p-3 text-sm text-muted-foreground">No students in {c.name} yet.</div>
+                            ) : (
+                              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 bg-card border rounded p-3 text-[13px]">
+                                {list.map((x) => (
+                                  <div key={x.id} className="py-1 flex justify-between gap-2 border-b last:border-b-0">
+                                    <span>{x.full_name}</span>
+                                    <span className="font-mono text-[11px] text-muted-foreground">{x.student_id}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

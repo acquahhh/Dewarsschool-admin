@@ -20,4 +20,8 @@ export type ResultsCtx = {
   /** Every subject in the school. */
   allSubjects: Sub[];
   isAdmin: boolean;
+  /** Text typed in the results search box; tabs only show matching students. */
+  query: string;
+  /** A student picked from the search, to open straight away. */
+  focusStudentId: string | null;
 };

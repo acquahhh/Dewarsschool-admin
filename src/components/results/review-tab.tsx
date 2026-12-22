@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronDown, ChevronRight, Loader2, Undo2 } from "lucide-
 import { supabase } from "@/integrations/supabase/client";
 import { CA_MAX, EXAM_MAX, fmt, statusOf, type ResultRow } from "@/lib/results";
 import { StatusBadge } from "./subject-picker";
+import { matchesStudent } from "@/components/search-box";
 import type { ResultsCtx } from "./types";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -258,7 +259,7 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
                                 </tr>
                               </thead>
                               <tbody>
-                                {ctx.students.map((s) => {
+                                {ctx.students.filter((s) => matchesStudent(ctx.query, s)).map((s) => {
                                   const r = row.rows.find((x) => x.student_id === s.id);
                                   return (
                                     <tr key={s.id} className="border-t">
