@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { rankMap, statusOf, type ResultRow } from "@/lib/results";
 import { ReportCard, ReportCardPrintStyles, type ReportCardData } from "./report-card";
 import type { ResultsCtx } from "./types";
+import { matchesStudent } from "@/components/search-box";
 
 /** Preview and print each student's report card, and add the head teacher's remark. */
 export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
@@ -19,6 +20,14 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
   useEffect(() => {
     if (!ctx.students.some((s) => s.id === studentId)) setStudentId(ctx.students[0]?.id ?? "");
   }, [ctx.students, studentId]);
+  // Jump to a student picked from the search, or to the first match while typing.
+  useEffect(() => {
+    if (ctx.focusStudentId && ctx.students.some((s) => s.id === ctx.focusStudentId)) setStudentId(ctx.focusStudentId);
+  }, [ctx.focusStudentId, ctx.students]);
+  const pickable = ctx.students.filter((s) => matchesStudent(ctx.query, s));
+  useEffect(() => {
+    if (ctx.query.trim() && pickable.length && !pickable.some((s) => s.id === studentId)) setStudentId(pickable[0].id);
+  }, [ctx.query, pickable, studentId]);
 
   useEffect(() => {
     if (ctx.students.length === 0) { setResults([]); return; }
@@ -169,7 +178,7 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
           <label className="flex flex-col gap-1">
             <span className="text-[12px] font-medium text-muted-foreground">Student</span>
             <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-card">
-              {ctx.students.map((s) => (
+              {(pickable.length ? pickable : ctx.students).map((s) => (
                 <option key={s.id} value={s.id}>{s.full_name}</option>
               ))}
             </select>

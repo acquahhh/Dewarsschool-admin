@@ -160,6 +160,14 @@ export type Database = {
           recipient_id: string | null
           recipient_name: string
           subject: string | null
+          teacher_id: string | null
+          letter_date: string | null
+          details: Json | null
+          emailed_to: string | null
+          emailed_at: string | null
+          email_error: string | null
+          portal_at: string | null
+          read_at: string | null
         }
         Insert: {
           content: string
@@ -170,6 +178,14 @@ export type Database = {
           recipient_id?: string | null
           recipient_name: string
           subject?: string | null
+          teacher_id?: string | null
+          letter_date?: string | null
+          details?: Json | null
+          emailed_to?: string | null
+          emailed_at?: string | null
+          email_error?: string | null
+          portal_at?: string | null
+          read_at?: string | null
         }
         Update: {
           content?: string
@@ -180,6 +196,14 @@ export type Database = {
           recipient_id?: string | null
           recipient_name?: string
           subject?: string | null
+          teacher_id?: string | null
+          letter_date?: string | null
+          details?: Json | null
+          emailed_to?: string | null
+          emailed_at?: string | null
+          email_error?: string | null
+          portal_at?: string | null
+          read_at?: string | null
         }
         Relationships: []
       }
@@ -577,6 +601,39 @@ export type Database = {
           },
         ]
       }
+      salary_changes: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          effective_date: string
+          id: string
+          new_salary: number | null
+          old_salary: number | null
+          reason: string | null
+          teacher_id: string
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          effective_date?: string
+          id?: string
+          new_salary?: number | null
+          old_salary?: number | null
+          reason?: string | null
+          teacher_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          effective_date?: string
+          id?: string
+          new_salary?: number | null
+          old_salary?: number | null
+          reason?: string | null
+          teacher_id?: string
+        }
+        Relationships: []
+      }
       students: {
         Row: {
           address: string | null
@@ -763,6 +820,15 @@ export type Database = {
           status: Database["public"]["Enums"]["staff_status_t"]
           updated_at: string
           user_id: string | null
+          position: string | null
+          address: string | null
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          emergency_contact_relation: string | null
+          contract_type: string | null
+          contract_start: string | null
+          contract_end: string | null
+          left_on: string | null
         }
         Insert: {
           created_at?: string
@@ -780,6 +846,15 @@ export type Database = {
           status?: Database["public"]["Enums"]["staff_status_t"]
           updated_at?: string
           user_id?: string | null
+          position?: string | null
+          address?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          emergency_contact_relation?: string | null
+          contract_type?: string | null
+          contract_start?: string | null
+          contract_end?: string | null
+          left_on?: string | null
         }
         Update: {
           created_at?: string
@@ -797,6 +872,15 @@ export type Database = {
           status?: Database["public"]["Enums"]["staff_status_t"]
           updated_at?: string
           user_id?: string | null
+          position?: string | null
+          address?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          emergency_contact_relation?: string | null
+          contract_type?: string | null
+          contract_start?: string | null
+          contract_end?: string | null
+          left_on?: string | null
         }
         Relationships: []
       }
@@ -972,6 +1056,11 @@ export type Database = {
       }
       save_submission_note: {
         Args: { _academic_year: string; _class_id: string; _note: string; _subject_id: string; _trimester: string }
+        Returns: undefined
+      }
+      mark_letter_read: { Args: { _letter_id: string }; Returns: undefined }
+      set_staff_salary: {
+        Args: { _effective: string | null; _reason: string; _salary: number; _teacher_id: string }
         Returns: undefined
       }
       student_balance: { Args: { _student_id: string }; Returns: number }

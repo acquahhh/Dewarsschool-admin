@@ -4,6 +4,7 @@ import { Loader2, Save, SendHorizontal } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CA_MAX, EXAM_MAX, fmt, gradeOf, statusOf, type ResultStatus } from "@/lib/results";
 import { StatusBadge, SubjectPicker } from "./subject-picker";
+import { matchesStudent } from "@/components/search-box";
 import { ReviewBanner, useResultReview } from "./review-status";
 import type { ResultsCtx } from "./types";
 
@@ -188,7 +189,7 @@ export function ExamTab({ ctx }: { ctx: ResultsCtx }) {
               ) : (
                 ctx.students.map((s, i) => {
                   const r = rows[s.id];
-                  if (!r) return null;
+                  if (!r || !matchesStudent(ctx.query, s)) return null;
                   const locked = r.status === "approved";
                   const hasAny = r.exam !== "" || r.ca !== null;
                   const total = Number(r.ca ?? 0) + Number(r.exam || 0);

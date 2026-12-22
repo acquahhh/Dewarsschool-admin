@@ -1,3 +1,4 @@
+import { matchesStudent } from "@/components/search-box";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -67,7 +68,7 @@ const money = (n: number) => `GH₵ ${n.toLocaleString(undefined, { minimumFract
  * One button sends every eligible student's report card to their parents by email and WhatsApp.
  * Students who owe fees, whose results aren't approved, or who have no parent contact are left out.
  */
-export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimester: string; year: string }) {
+export function SendTab({ classes, trimester, year, query = "" }: { classes: Cls[]; trimester: string; year: string; query?: string }) {
   const getSetup = useServerFn(getSendingSetup);
   const send = useServerFn(sendResultsBatch);
 
@@ -175,7 +176,7 @@ export function SendTab({ classes, trimester, year }: { classes: Cls[]; trimeste
     return c;
   }, [inScope]);
   const toSend = inScope.filter((r) => r.category === "ready" && !(skipSent && (r.lastSent || r.lastManual)));
-  const visible = view === "all" ? inScope : inScope.filter((r) => r.category === view);
+  const visible = (view === "all" ? inScope : inScope.filter((r) => r.category === view)).filter((r) => matchesStudent(query, r));
   const className = (id: string | null) => classes.find((c) => c.id === id)?.name ?? "—";
 
   async function sendTo(list: Row[]) {

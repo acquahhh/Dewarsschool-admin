@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarRange, Sparkles } from "lucide-react";
+import { CalendarRange, IdCard, Sparkles } from "lucide-react";
 import { TimetableGenerator } from "@/components/timetable/timetable-generator";
 import { AdminAccounts } from "@/components/admin-accounts";
 import { hasRole, useAuth } from "@/hooks/use-auth";
@@ -73,6 +73,14 @@ function SA() {
   return (
     <DashboardLayout title="Access Control & Overview" description="Who can run the portal, and school-wide figures.">
       <AdminAccounts />
+      <Link to="/super-admin/staff" className="mb-6 bg-card border rounded-md p-5 flex flex-wrap items-center gap-4 hover:border-primary/50 transition-colors">
+        <IdCard className="size-8 text-primary shrink-0" />
+        <div className="flex-1 min-w-60">
+          <div className="font-semibold">Staff records</div>
+          <div className="text-[13px] text-muted-foreground">Every member of staff: date employed, time at the school, salary and pay rises, emergency contacts, contracts and what they teach.</div>
+        </div>
+        <span className="h-10 px-4 rounded-md border inline-flex items-center text-sm font-medium">Open</span>
+      </Link>
       <div className="mb-6 bg-card border rounded-md p-5 flex flex-wrap items-center gap-4">
         <CalendarRange className="size-8 text-primary shrink-0" />
         <div className="flex-1 min-w-60">

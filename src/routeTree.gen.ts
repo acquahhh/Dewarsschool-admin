@@ -21,12 +21,14 @@ import { Route as AuthenticatedSuperAdminIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedStudentsIndexRouteImport } from './routes/_authenticated/students.index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedResultsIndexRouteImport } from './routes/_authenticated/results.index'
+import { Route as AuthenticatedMyLettersIndexRouteImport } from './routes/_authenticated/my-letters.index'
 import { Route as AuthenticatedMyClassesIndexRouteImport } from './routes/_authenticated/my-classes.index'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages.index'
 import { Route as AuthenticatedHrLettersIndexRouteImport } from './routes/_authenticated/hr-letters.index'
 import { Route as AuthenticatedClassesIndexRouteImport } from './routes/_authenticated/classes.index'
 import { Route as AuthenticatedBillingIndexRouteImport } from './routes/_authenticated/billing.index'
 import { Route as AuthenticatedAttendanceIndexRouteImport } from './routes/_authenticated/attendance.index'
+import { Route as AuthenticatedSuperAdminStaffRouteImport } from './routes/_authenticated/super-admin.staff'
 import { Route as AuthenticatedStudentsNewRouteImport } from './routes/_authenticated/students.new'
 import { Route as AuthenticatedTeachClassIdSubjectIdRouteImport } from './routes/_authenticated/teach.$classId.$subjectId'
 
@@ -95,6 +97,12 @@ const AuthenticatedResultsIndexRoute =
     path: '/results/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedMyLettersIndexRoute =
+  AuthenticatedMyLettersIndexRouteImport.update({
+    id: '/my-letters/',
+    path: '/my-letters/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedMyClassesIndexRoute =
   AuthenticatedMyClassesIndexRouteImport.update({
     id: '/my-classes/',
@@ -131,6 +139,12 @@ const AuthenticatedAttendanceIndexRoute =
     path: '/attendance/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedSuperAdminStaffRoute =
+  AuthenticatedSuperAdminStaffRouteImport.update({
+    id: '/super-admin/staff',
+    path: '/super-admin/staff',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedStudentsNewRoute =
   AuthenticatedStudentsNewRouteImport.update({
     id: '/students/new',
@@ -151,12 +165,14 @@ export interface FileRoutesByFullPath {
   '/r/$token': typeof RTokenRoute
   '/report/$token': typeof ReportTokenRoute
   '/students/new': typeof AuthenticatedStudentsNewRoute
+  '/super-admin/staff': typeof AuthenticatedSuperAdminStaffRoute
   '/attendance/': typeof AuthenticatedAttendanceIndexRoute
   '/billing/': typeof AuthenticatedBillingIndexRoute
   '/classes/': typeof AuthenticatedClassesIndexRoute
   '/hr-letters/': typeof AuthenticatedHrLettersIndexRoute
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/my-classes/': typeof AuthenticatedMyClassesIndexRoute
+  '/my-letters/': typeof AuthenticatedMyLettersIndexRoute
   '/results/': typeof AuthenticatedResultsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/students/': typeof AuthenticatedStudentsIndexRoute
@@ -172,12 +188,14 @@ export interface FileRoutesByTo {
   '/r/$token': typeof RTokenRoute
   '/report/$token': typeof ReportTokenRoute
   '/students/new': typeof AuthenticatedStudentsNewRoute
+  '/super-admin/staff': typeof AuthenticatedSuperAdminStaffRoute
   '/attendance': typeof AuthenticatedAttendanceIndexRoute
   '/billing': typeof AuthenticatedBillingIndexRoute
   '/classes': typeof AuthenticatedClassesIndexRoute
   '/hr-letters': typeof AuthenticatedHrLettersIndexRoute
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/my-classes': typeof AuthenticatedMyClassesIndexRoute
+  '/my-letters': typeof AuthenticatedMyLettersIndexRoute
   '/results': typeof AuthenticatedResultsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/students': typeof AuthenticatedStudentsIndexRoute
@@ -195,12 +213,14 @@ export interface FileRoutesById {
   '/r/$token': typeof RTokenRoute
   '/report/$token': typeof ReportTokenRoute
   '/_authenticated/students/new': typeof AuthenticatedStudentsNewRoute
+  '/_authenticated/super-admin/staff': typeof AuthenticatedSuperAdminStaffRoute
   '/_authenticated/attendance/': typeof AuthenticatedAttendanceIndexRoute
   '/_authenticated/billing/': typeof AuthenticatedBillingIndexRoute
   '/_authenticated/classes/': typeof AuthenticatedClassesIndexRoute
   '/_authenticated/hr-letters/': typeof AuthenticatedHrLettersIndexRoute
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/my-classes/': typeof AuthenticatedMyClassesIndexRoute
+  '/_authenticated/my-letters/': typeof AuthenticatedMyLettersIndexRoute
   '/_authenticated/results/': typeof AuthenticatedResultsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/students/': typeof AuthenticatedStudentsIndexRoute
@@ -218,12 +238,14 @@ export interface FileRouteTypes {
     | '/r/$token'
     | '/report/$token'
     | '/students/new'
+    | '/super-admin/staff'
     | '/attendance/'
     | '/billing/'
     | '/classes/'
     | '/hr-letters/'
     | '/messages/'
     | '/my-classes/'
+    | '/my-letters/'
     | '/results/'
     | '/settings/'
     | '/students/'
@@ -239,12 +261,14 @@ export interface FileRouteTypes {
     | '/r/$token'
     | '/report/$token'
     | '/students/new'
+    | '/super-admin/staff'
     | '/attendance'
     | '/billing'
     | '/classes'
     | '/hr-letters'
     | '/messages'
     | '/my-classes'
+    | '/my-letters'
     | '/results'
     | '/settings'
     | '/students'
@@ -261,12 +285,14 @@ export interface FileRouteTypes {
     | '/r/$token'
     | '/report/$token'
     | '/_authenticated/students/new'
+    | '/_authenticated/super-admin/staff'
     | '/_authenticated/attendance/'
     | '/_authenticated/billing/'
     | '/_authenticated/classes/'
     | '/_authenticated/hr-letters/'
     | '/_authenticated/messages/'
     | '/_authenticated/my-classes/'
+    | '/_authenticated/my-letters/'
     | '/_authenticated/results/'
     | '/_authenticated/settings/'
     | '/_authenticated/students/'
@@ -370,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedResultsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/my-letters/': {
+      id: '/_authenticated/my-letters/'
+      path: '/my-letters'
+      fullPath: '/my-letters/'
+      preLoaderRoute: typeof AuthenticatedMyLettersIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/my-classes/': {
       id: '/_authenticated/my-classes/'
       path: '/my-classes'
@@ -412,6 +445,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAttendanceIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/super-admin/staff': {
+      id: '/_authenticated/super-admin/staff'
+      path: '/super-admin/staff'
+      fullPath: '/super-admin/staff'
+      preLoaderRoute: typeof AuthenticatedSuperAdminStaffRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/students/new': {
       id: '/_authenticated/students/new'
       path: '/students/new'
@@ -432,12 +472,14 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedStudentsNewRoute: typeof AuthenticatedStudentsNewRoute
+  AuthenticatedSuperAdminStaffRoute: typeof AuthenticatedSuperAdminStaffRoute
   AuthenticatedAttendanceIndexRoute: typeof AuthenticatedAttendanceIndexRoute
   AuthenticatedBillingIndexRoute: typeof AuthenticatedBillingIndexRoute
   AuthenticatedClassesIndexRoute: typeof AuthenticatedClassesIndexRoute
   AuthenticatedHrLettersIndexRoute: typeof AuthenticatedHrLettersIndexRoute
   AuthenticatedMessagesIndexRoute: typeof AuthenticatedMessagesIndexRoute
   AuthenticatedMyClassesIndexRoute: typeof AuthenticatedMyClassesIndexRoute
+  AuthenticatedMyLettersIndexRoute: typeof AuthenticatedMyLettersIndexRoute
   AuthenticatedResultsIndexRoute: typeof AuthenticatedResultsIndexRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
   AuthenticatedStudentsIndexRoute: typeof AuthenticatedStudentsIndexRoute
@@ -450,12 +492,14 @@ interface AuthenticatedRouteChildren {
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedStudentsNewRoute: AuthenticatedStudentsNewRoute,
+  AuthenticatedSuperAdminStaffRoute: AuthenticatedSuperAdminStaffRoute,
   AuthenticatedAttendanceIndexRoute: AuthenticatedAttendanceIndexRoute,
   AuthenticatedBillingIndexRoute: AuthenticatedBillingIndexRoute,
   AuthenticatedClassesIndexRoute: AuthenticatedClassesIndexRoute,
   AuthenticatedHrLettersIndexRoute: AuthenticatedHrLettersIndexRoute,
   AuthenticatedMessagesIndexRoute: AuthenticatedMessagesIndexRoute,
   AuthenticatedMyClassesIndexRoute: AuthenticatedMyClassesIndexRoute,
+  AuthenticatedMyLettersIndexRoute: AuthenticatedMyLettersIndexRoute,
   AuthenticatedResultsIndexRoute: AuthenticatedResultsIndexRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
   AuthenticatedStudentsIndexRoute: AuthenticatedStudentsIndexRoute,

@@ -10,6 +10,7 @@ import { Plus, GraduationCap, ArrowUpCircle, Pencil, X, Upload } from "lucide-re
 import { toast } from "sonner";
 import { promoteStudent } from "@/lib/admin.functions";
 import { useAuth, hasRole } from "@/hooks/use-auth";
+import { SearchBox, matchesStudent } from "@/components/search-box";
 
 export const Route = createFileRoute("/_authenticated/students/")({ component: StudentsList });
 
@@ -31,6 +32,7 @@ function StudentsList() {
   const [activeClass, setActiveClass] = useState<string>("__all");
   const [editing, setEditing] = useState<Student | null>(null);
   const [actionFor, setActionFor] = useState<Student | null>(null);
+  const [query, setQuery] = useState("");
 
   async function load() {
     setLoading(true);
@@ -63,13 +65,19 @@ function StudentsList() {
     return map;
   }, [rows, classes]);
 
-  const visible = activeClass === "__all" ? rows : (grouped[activeClass] ?? []);
+  // A search looks across every class, so a student is found wherever they are.
+  const visible = query.trim()
+    ? rows.filter((r) => matchesStudent(query, r) || (r.parent_name ?? "").toLowerCase().includes(query.trim().toLowerCase()))
+    : activeClass === "__all" ? rows : (grouped[activeClass] ?? []);
 
   return (
     <DashboardLayout title="Students">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-        <div className="text-sm text-muted-foreground">
-          {rows.length} student{rows.length === 1 ? "" : "s"} · grouped by class
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+          <SearchBox value={query} onChange={setQuery} placeholder="Search by student name, ID or parent" className="w-full sm:w-80" />
+          <div className="text-sm text-muted-foreground">
+            {query.trim() ? `${visible.length} match${visible.length === 1 ? "" : "es"} across all classes` : `${rows.length} student${rows.length === 1 ? "" : "s"} · grouped by class`}
+          </div>
         </div>
         <Link to="/students/new" className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground font-medium hover:bg-[var(--primary-hover)]">
           <Plus className="size-4" /> Admit student
@@ -106,8 +114,8 @@ function StudentsList() {
               {!loading && visible.length === 0 && (
                 <tr><td colSpan={7} className="px-4 py-16 text-center">
                   <GraduationCap className="size-10 text-muted-foreground mx-auto mb-2" />
-                  <div className="font-medium">No students in this class</div>
-                  <div className="text-sm text-muted-foreground">Click "Admit student" to add one.</div>
+                  <div className="font-medium">{query.trim() ? "No student matches your search" : "No students in this class"}</div>
+                  <div className="text-sm text-muted-foreground">{query.trim() ? "Check the spelling, or search by student ID." : 'Click "Admit student" to add one.'}</div>
                 </td></tr>
               )}
               {visible.map((s) => {

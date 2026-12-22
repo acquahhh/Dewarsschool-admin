@@ -2,7 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   LayoutDashboard, Users, GraduationCap, Wallet, CalendarCheck,
   ClipboardList, MessagesSquare, FileText, CalendarDays, Settings,
-  Shield, BookOpen, LogOut, Menu, X,
+  Shield, BookOpen, LogOut, Menu, X, IdCard, Mail,
 } from "lucide-react";
 import { useAuth, hasRole, type AppRole } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export const NAV: NavGroup[] = [
       { to: "/teachers", label: "Staff", icon: Users, roles: ADMIN },
       { to: "/billing", label: "Fees & Billing", icon: Wallet, roles: ADMIN },
       { to: "/hr-letters", label: "HR Letters", icon: FileText, roles: ADMIN },
+      { to: "/super-admin/staff", label: "Staff Records", icon: IdCard, roles: ["super_admin"] },
       { to: "/super-admin", label: "Access Control", icon: Shield, roles: ["super_admin"] },
     ],
   },
@@ -41,16 +42,18 @@ export const NAV: NavGroup[] = [
     heading: "Communication",
     items: [
       { to: "/messages", label: "Messages", icon: MessagesSquare, roles: ALL },
+      { to: "/my-letters", label: "My Letters", icon: Mail, roles: ["teacher"] },
       { to: "/settings", label: "Settings", icon: Settings, roles: ALL },
     ],
   },
 ];
 
 export function labelFor(pathname: string) {
+  let best: { group: string; label: string; to: string } | null = null;
   for (const g of NAV) for (const i of g.items) {
-    if (pathname === i.to || pathname.startsWith(i.to + "/")) return { group: g.heading, label: i.label, to: i.to };
+    if ((pathname === i.to || pathname.startsWith(i.to + "/")) && (!best || i.to.length > best.to.length)) best = { group: g.heading, label: i.label, to: i.to };
   }
-  return null;
+  return best;
 }
 
 function roleLabel(r?: AppRole) {
@@ -95,7 +98,7 @@ export function AppSidebar({ mobileOpen = false, onClose }: { mobileOpen?: boole
             <ul>
               {g.items.map((item) => {
                 const Icon = item.icon;
-                const active = location.pathname === item.to || location.pathname.startsWith(item.to + "/");
+                const active = location.pathname === item.to || (location.pathname.startsWith(item.to + "/") && !g.items.some((o) => o.to !== item.to && o.to.startsWith(item.to + "/") && location.pathname.startsWith(o.to)));
                 return (
                   <li key={item.to}>
                     <Link

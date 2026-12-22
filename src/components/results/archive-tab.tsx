@@ -22,12 +22,13 @@ type Entry = {
  * Every approved end-of-term report card, kept permanently. Cards stay here even after a
  * student leaves or a class is renamed or removed.
  */
-export function ArchiveTab({ trimester, year }: { trimester: string; year: string }) {
+export function ArchiveTab({ trimester, year, query: outer = "" }: { trimester: string; year: string; query?: string }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(false);
   const [missing, setMissing] = useState(false);
   const [className, setClassName] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(outer);
+  useEffect(() => setQuery(outer), [outer]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 

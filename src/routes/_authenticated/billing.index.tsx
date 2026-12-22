@@ -6,6 +6,7 @@ import { sortClasses } from "@/lib/classes";
 import { toast } from "sonner";
 import { Plus, Receipt, Wand2, Download } from "lucide-react";
 import { downloadXlsx } from "@/lib/exports";
+import { SearchBox, matchesStudent } from "@/components/search-box";
 
 export const Route = createFileRoute("/_authenticated/billing/")({ component: Billing });
 
@@ -22,6 +23,7 @@ function Billing() {
   const [tab, setTab] = useState<"outstanding" | "paid" | "all" | "new" | "auto" | "pay">("outstanding");
   const [classFilter, setClassFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -47,10 +49,11 @@ function Billing() {
     const s = stuById[b.student_id];
     if (classFilter && s?.current_class_id !== classFilter) return false;
     if (typeFilter && b.bill_type !== typeFilter) return false;
+    if (!matchesStudent(query, s)) return false;
     if (tab === "outstanding") return b.status !== "paid";
     if (tab === "paid") return b.status === "paid";
     return true;
-  }), [bills, tab, classFilter, typeFilter, stuById]);
+  }), [bills, tab, classFilter, typeFilter, query, stuById]);
 
   const outstanding = bills.filter((b) => b.status !== "paid").reduce((s, b) => s + Number(b.amount) - Number(b.amount_paid), 0);
   const collected = bills.reduce((s, b) => s + Number(b.amount_paid), 0);
@@ -105,15 +108,16 @@ function Billing() {
       {(tab === "outstanding" || tab === "paid" || tab === "all") && (
         <>
           <div className="flex flex-wrap gap-2 mb-3">
-            <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-card text-sm">
+            <SearchBox value={query} onChange={setQuery} className="w-full sm:w-72" />
+            <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">
               <option value="">All classes</option>
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="h-9 px-3 rounded-md border border-input bg-card text-sm">
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="h-10 px-3 rounded-md border border-input bg-card text-sm">
               <option value="">All types</option>
               {["tuition","books","transport","meal","misc"].map((x) => <option key={x}>{x}</option>)}
             </select>
-            <button onClick={exportXlsx} className="ml-auto h-9 px-3 rounded-md border inline-flex items-center gap-2 text-sm">
+            <button onClick={exportXlsx} className="ml-auto h-10 px-3 rounded-md border inline-flex items-center gap-2 text-sm">
               <Download className="size-4" /> Export Excel
             </button>
           </div>
@@ -180,6 +184,9 @@ function StatusPill({ v }: { v: string }) {
 function NewBill({ students, onSaved }: { students: Stu[]; onSaved: () => void }) {
   const [f, setF] = useState({ student_id: "", bill_type: "tuition", amount: "", due_date: "", description: "", trimester: "T1", academic_year: String(new Date().getFullYear()) });
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+  const matches = students.filter((s) => matchesStudent(q, s));
+  useEffect(() => { if (q && matches.length === 1) setF((x) => ({ ...x, student_id: matches[0].id })); }, [q, matches.length]);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true);
     const { error } = await supabase.from("bills").insert({ ...f, amount: Number(f.amount), bill_type: f.bill_type as "tuition" });
@@ -190,9 +197,10 @@ function NewBill({ students, onSaved }: { students: Stu[]; onSaved: () => void }
   return (
     <form onSubmit={submit} className="bg-card border rounded-md p-6 shadow-card max-w-xl space-y-3">
       <h3 className="font-display font-semibold">New Bill</h3>
+      <SearchBox value={q} onChange={setQ} placeholder="Type a student's name or ID to find them" />
       <select value={f.student_id} onChange={(e) => setF({ ...f, student_id: e.target.value })} required className="w-full h-10 px-3 rounded-md border border-input bg-card">
-        <option value="">— Student —</option>
-        {students.map((s) => <option key={s.id} value={s.id}>{s.student_id} — {s.full_name}</option>)}
+        <option value="">{q ? `— ${matches.length} matching student(s) —` : "— Student —"}</option>
+        {matches.map((s) => <option key={s.id} value={s.id}>{s.student_id} — {s.full_name}</option>)}
       </select>
       <div className="grid grid-cols-2 gap-3">
         <select value={f.bill_type} onChange={(e) => setF({ ...f, bill_type: e.target.value })} className="h-10 px-3 rounded-md border border-input bg-card">
@@ -276,14 +284,17 @@ function RecordPayment({ bills, students, onSaved }: { bills: Bill[]; students: 
     onSaved();
   }
 
-  const openBills = bills.filter((b) => b.status !== "paid");
+  const [q, setQ] = useState("");
+  const openBills = bills.filter((b) => b.status !== "paid" && matchesStudent(q, students.find((x) => x.id === b.student_id)));
+  useEffect(() => { if (q && openBills.length === 1) setF((x) => ({ ...x, bill_id: openBills[0].id })); }, [q, openBills.length]);
 
   return (
     <div className="space-y-4 max-w-xl">
       <form onSubmit={pay} className="bg-card border rounded-md p-6 shadow-card space-y-3">
         <h3 className="font-display font-semibold">Record payment</h3>
+        <SearchBox value={q} onChange={setQ} placeholder="Type a student's name or ID to find their bill" />
         <select value={f.bill_id} onChange={(e) => setF({ ...f, bill_id: e.target.value })} required className="w-full h-10 px-3 rounded-md border border-input bg-card">
-          <option value="">— Unpaid bill —</option>
+          <option value="">{q ? `— ${openBills.length} unpaid bill(s) match —` : "— Unpaid bill —"}</option>
           {openBills.map((b) => {
             const s = students.find((x) => x.id === b.student_id);
             return <option key={b.id} value={b.id}>{s?.student_id} — {s?.full_name} — {b.bill_type} (outstanding GH₵{Number(b.amount) - Number(b.amount_paid)})</option>;

@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { applyTheme, storedTheme, themeBootScript } from "@/lib/theme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet, Link, createRootRouteWithContext, useRouter,
@@ -78,8 +80,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head><HeadContent /></head>
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <HeadContent />
+      </head>
       <body>
         {children}
         <Scripts />
@@ -90,6 +95,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => applyTheme(storedTheme()), []);
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

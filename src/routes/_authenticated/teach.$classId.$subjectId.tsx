@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck, CalendarDays, ClipboardCheck, Home, Loader2, PencilLine, Users, ArrowRight } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
+import { SearchBox, matchesStudent } from "@/components/search-box";
 import { AttendanceRegister } from "@/components/attendance-register";
 import { WeeklyTab } from "@/components/results/weekly-tab";
 import { ExamTab } from "@/components/results/exam-tab";
@@ -76,6 +77,7 @@ function CoursePage() {
       .then(({ data }) => setLessons((data ?? []) as Lesson[]));
   }, [classId, subjectId]);
 
+  const [query, setQuery] = useState("");
   const trimester = currentTerm();
   const year = String(new Date().getFullYear());
   const ctx: ResultsCtx | null = useMemo(
@@ -90,9 +92,11 @@ function CoursePage() {
             subjects: [{ id: subjectId, name: course.subjectName, code: course.subjectCode }],
             allSubjects: [{ id: subjectId, name: course.subjectName, code: course.subjectCode }],
             isAdmin,
+            query,
+            focusStudentId: null,
           }
         : null,
-    [course, classId, subjectId, students, trimester, year, isAdmin],
+    [course, classId, subjectId, students, trimester, year, isAdmin, query],
   );
 
   const courses = useMemo(() => (course ? [course] : []), [course]);
@@ -157,6 +161,9 @@ function CoursePage() {
             <h1 className="text-[26px] md:text-[30px] leading-tight">{tab === "home" ? course.subjectName : tabLabel}</h1>
             {tab !== "home" && <div className="text-[13px] text-muted-foreground">{course.subjectName} · {students.length} students</div>}
           </header>
+          {(tab === "scores" || tab === "exam" || tab === "students") && (
+            <SearchBox value={query} onChange={setQuery} placeholder="Find a student by name or ID" className="max-w-sm mb-4" />
+          )}
 
           {tab === "home" && (
             <CourseHome
@@ -171,7 +178,7 @@ function CoursePage() {
           {tab === "attendance" && <AttendanceRegister classId={classId} className={course.className} editable />}
           {tab === "scores" && <WeeklyTab ctx={ctx} />}
           {tab === "exam" && <ExamTab ctx={ctx} />}
-          {tab === "students" && <Roster students={students} />}
+          {tab === "students" && <Roster students={students.filter((x) => matchesStudent(query, x))} />}
           {tab === "schedule" && <Schedule lessons={lessons} color={course.color} />}
         </section>
       </div>

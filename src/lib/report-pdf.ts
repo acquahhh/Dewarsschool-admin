@@ -14,13 +14,13 @@ const RULE = rgb(0xe3 / 255, 0xe0 / 255, 0xd8 / 255);
 const PAPER = rgb(0xf6 / 255, 0xf5 / 255, 0xf1 / 255);
 
 let crest: Promise<ArrayBuffer | null> | null = null;
-function crestBytes() {
+export function crestBytes() {
   crest ??= fetch("/dewars-crest-pdf.jpg").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
   return crest;
 }
 
 /** The built-in PDF fonts only cover Western European letters; swap anything else. */
-const safe = (s: string | null | undefined) =>
+export const safe = (s: string | null | undefined) =>
   (s ?? "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")

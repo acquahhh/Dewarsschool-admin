@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { applyTheme } from "@/lib/theme";
 import { Upload, User, Lock, Bell, Globe, Palette } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/settings/")({ component: Settings });
@@ -31,6 +32,7 @@ function Settings() {
     const merged = { prefs, language, theme, ...next };
     setPrefs(merged.prefs); setLanguage(merged.language); setTheme(merged.theme);
     localStorage.setItem("dewars-settings", JSON.stringify(merged));
+    if (next.theme) applyTheme(next.theme);
     toast.success("Preferences saved");
   }
 
@@ -163,10 +165,24 @@ function Settings() {
           {tab === "appearance" && (
             <section className="bg-card border rounded-md p-6 shadow-card space-y-4">
               <h3 className="font-display font-semibold">Appearance</h3>
-              <div className="grid grid-cols-3 gap-3 max-w-md">
-                {(["system","light","dark"] as const).map((t) => (
-                  <button key={t} onClick={() => savePrefs({ theme: t })}
-                    className={`h-20 rounded-md border text-sm capitalize ${theme === t ? "border-primary ring-2 ring-primary" : ""}`}>{t}</button>
+              <p className="text-[13px] text-muted-foreground -mt-2">Changes apply straight away on this device.</p>
+              <div className="grid grid-cols-3 gap-3 max-w-lg">
+                {(["system", "light", "dark"] as const).map((t) => (
+                  <button key={t} onClick={() => savePrefs({ theme: t })} aria-pressed={theme === t}
+                    className={`rounded-md border p-2 text-left text-sm ${theme === t ? "border-primary ring-2 ring-primary" : "hover:bg-muted"}`}>
+                    <div className="h-16 rounded overflow-hidden flex border">
+                      <div className={`w-1/4 ${t === "dark" ? "bg-[#0d1033]" : "bg-[#161d52]"}`} />
+                      {t === "system" ? (
+                        <><div className="flex-1 bg-[#f6f5f1]" /><div className="flex-1 bg-[#12141c]" /></>
+                      ) : (
+                        <div className={`flex-1 p-1.5 ${t === "dark" ? "bg-[#12141c]" : "bg-[#f6f5f1]"}`}>
+                          <div className={`h-2 w-2/3 rounded ${t === "dark" ? "bg-[#9aa6ee]" : "bg-[#24318f]"}`} />
+                          <div className={`mt-1.5 h-6 rounded ${t === "dark" ? "bg-[#1a1d28]" : "bg-white"}`} />
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-2 font-medium">{t === "system" ? "Match device" : t === "light" ? "Light" : "Dark"}</div>
+                  </button>
                 ))}
               </div>
             </section>

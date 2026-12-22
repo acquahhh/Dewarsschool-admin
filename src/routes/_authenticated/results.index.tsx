@@ -13,6 +13,7 @@ import { ReportCardsTab } from "@/components/results/report-cards-tab";
 import { SendTab } from "@/components/results/send-tab";
 import { ArchiveTab } from "@/components/results/archive-tab";
 import type { Cls, ResultsCtx, Stu, Sub } from "@/components/results/types";
+import { SearchBox, matchesStudent } from "@/components/search-box";
 
 type Tab = "weekly" | "exam" | "review" | "cards" | "send" | "archive";
 const TAB_IDS: Tab[] = ["weekly", "exam", "review", "cards", "send", "archive"];
@@ -52,6 +53,9 @@ function Results() {
   const [tab, setTab] = useState<Tab>(search.tab ?? (isAdmin ? "review" : "weekly"));
   const [ready, setReady] = useState(false);
   const [schemaMissing, setSchemaMissing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [focusStudentId, setFocusStudentId] = useState<string | null>(null);
+  const [everyone, setEveryone] = useState<Stu[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -65,6 +69,12 @@ function Results() {
       setSubjects((s.data as Sub[]) ?? []);
       setAssigns((a.data as Assign[]) ?? []);
       setSchemaMissing(isSchemaMissing(probe.error));
+      const all = await supabase
+        .from("students")
+        .select("id, full_name, student_id, current_class_id, photo_url")
+        .eq("status", "active")
+        .order("full_name");
+      setEveryone((all.data as Stu[]) ?? []);
       if (user) {
         const { data: t } = await supabase.from("teachers").select("id").eq("user_id", user.id).maybeSingle();
         setMyTeacherId((t as { id: string } | null)?.id ?? null);
@@ -117,9 +127,26 @@ function Results() {
       subjects: availableSubjects,
       allSubjects: subjects,
       isAdmin,
+      query,
+      focusStudentId,
     }),
-    [classId, classes, trimester, year, students, availableSubjects, subjects, isAdmin],
+    [classId, classes, trimester, year, students, availableSubjects, subjects, isAdmin, query, focusStudentId],
   );
+
+  // Students matching the search who are in another class this person can open.
+  const elsewhere = useMemo(() => {
+    if (!query.trim()) return [];
+    const allowed = new Set(availableClasses.map((c) => c.id));
+    return everyone
+      .filter((s) => s.current_class_id && s.current_class_id !== classId && allowed.has(s.current_class_id) && matchesStudent(query, s))
+      .slice(0, 8);
+  }, [query, everyone, availableClasses, classId]);
+
+  function openStudent(s: Stu) {
+    if (s.current_class_id) setClassId(s.current_class_id);
+    setFocusStudentId(s.id);
+    if (isAdmin && (tab === "review" || tab === "send" || tab === "archive")) setTab("cards");
+  }
 
   const tabs = TABS.filter((t) => (t.who === "admin" ? isAdmin : teaches));
   useEffect(() => {
@@ -179,6 +206,21 @@ function Results() {
             {yearOptions().map((y) => <option key={y}>{y}</option>)}
           </select>
         </label>
+        <div className="flex flex-col gap-1 w-full sm:w-80 sm:ml-auto relative">
+          <span className="text-[12px] font-medium text-muted-foreground">Find a student</span>
+          <SearchBox value={query} onChange={(v) => { setQuery(v); setFocusStudentId(null); }} placeholder="Name or student ID" />
+          {elsewhere.length > 0 && (
+            <div className="absolute top-full mt-1 left-0 right-0 z-20 bg-card border rounded-md shadow-elegant overflow-hidden">
+              <div className="px-3 py-1.5 text-[11px] uppercase tracking-wider text-muted-foreground bg-muted/40">In other classes</div>
+              {elsewhere.map((s) => (
+                <button key={s.id} onClick={() => openStudent(s)} className="w-full px-3 py-2 text-left text-sm flex justify-between gap-2 hover:bg-muted/50">
+                  <span>{s.full_name}</span>
+                  <span className="text-muted-foreground text-[12px]">{classes.find((c) => c.id === s.current_class_id)?.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <nav className="mb-5 border-b flex gap-1 overflow-x-auto print:hidden" aria-label="Results sections">
@@ -204,8 +246,8 @@ function Results() {
       {tab === "exam" && teaches && <ExamTab ctx={ctx} />}
       {tab === "review" && isAdmin && <ReviewTab ctx={ctx} />}
       {tab === "cards" && isAdmin && <ReportCardsTab ctx={ctx} />}
-      {tab === "send" && isAdmin && <SendTab classes={classes} trimester={trimester} year={year} />}
-      {tab === "archive" && isAdmin && <ArchiveTab trimester={trimester} year={year} />}
+      {tab === "send" && isAdmin && <SendTab classes={classes} trimester={trimester} year={year} query={query} />}
+      {tab === "archive" && isAdmin && <ArchiveTab trimester={trimester} year={year} query={query} />}
     </DashboardLayout>
   );
 }

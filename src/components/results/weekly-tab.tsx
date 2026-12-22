@@ -4,6 +4,7 @@ import { Loader2, Lock, Plus, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CA_MAX, DEFAULT_WEEKLY_MAX, MAX_WEEKS, caFromWeekly, fmt, statusOf, type ResultStatus } from "@/lib/results";
 import { StatusBadge, SubjectPicker } from "./subject-picker";
+import { matchesStudent } from "@/components/search-box";
 import { ReviewBanner, useResultReview } from "./review-status";
 import type { ResultsCtx } from "./types";
 
@@ -241,6 +242,7 @@ export function WeeklyTab({ ctx }: { ctx: ResultsCtx }) {
                 <tr><td colSpan={weeks.length + 3} className="p-8 text-center text-muted-foreground">No students in this class.</td></tr>
               ) : (
                 ctx.students.map((s, row) => {
+                  if (!matchesStudent(ctx.query, s)) return null;
                   const locked = status[s.id] === "approved";
                   const filled = weeks
                     .map((w) => ({ v: cells[key(s.id, w)] ?? "", w }))
