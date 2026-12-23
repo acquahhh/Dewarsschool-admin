@@ -1,8 +1,9 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import { currentAcademicYear } from "@/lib/results";
 import {
   LayoutDashboard, Users, GraduationCap, Wallet, CalendarCheck,
   ClipboardList, MessagesSquare, FileText, CalendarDays, Settings,
-  Shield, BookOpen, LogOut, Menu, X, IdCard, Mail,
+  Shield, BookOpen, LogOut, Menu, X, IdCard, Mail, Archive,
 } from "lucide-react";
 import { useAuth, hasRole, type AppRole } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export const NAV: NavGroup[] = [
     items: [
       { to: "/teachers", label: "Staff", icon: Users, roles: ADMIN },
       { to: "/billing", label: "Fees & Billing", icon: Wallet, roles: ADMIN },
+      { to: "/records", label: "School Records", icon: Archive, roles: ADMIN },
       { to: "/hr-letters", label: "HR Letters", icon: FileText, roles: ADMIN },
       { to: "/super-admin/staff", label: "Staff Records", icon: IdCard, roles: ["super_admin"] },
       { to: "/super-admin", label: "Access Control", icon: Shield, roles: ["super_admin"] },
@@ -163,7 +165,7 @@ export type Crumb = { label: string; to?: string };
 export function TopBar({ title, onMenu, crumbs }: { title: string; onMenu?: () => void; crumbs?: Crumb[] }) {
   const location = useLocation();
   const here = labelFor(location.pathname);
-  const year = new Date().getFullYear();
+  const year = Number(currentAcademicYear());
   return (
     <header className="h-14 border-b bg-card flex items-center justify-between gap-3 px-4 md:px-8 print:hidden">
       <div className="flex items-center gap-2 min-w-0">

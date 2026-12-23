@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
 import { courseHref, useMyCourses } from "@/lib/courses";
-import { currentTerm, termLabel } from "@/lib/results";
+import { academicYearLabel, currentAcademicYear, currentTerm, termLabel } from "@/lib/results";
 
 export const Route = createFileRoute("/_authenticated/my-classes/")({ component: MyClasses });
 
@@ -27,7 +27,7 @@ function MyClasses() {
     mine.lessons.filter((l) => l.class_id === classId && l.subject_id === subjectId).length;
 
   return (
-    <DashboardLayout title="Classes" description={`Everything you teach in ${termLabel(currentTerm())} ${new Date().getFullYear()}.`} crumbs={[{ label: "Classes" }]}>
+    <DashboardLayout title="Classes" description={`Everything you teach in ${termLabel(currentTerm())} ${academicYearLabel(currentAcademicYear())}.`} crumbs={[{ label: "Classes" }]}>
       <div className="bg-card border rounded-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm min-w-[560px]">

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck, CalendarDays, ClipboardCheck, ListChecks, Loader2, PencilLine, RotateCcw, Clock } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
-import { currentTerm, termLabel, statusOf } from "@/lib/results";
+import { currentAcademicYear, currentTerm, termLabel, statusOf } from "@/lib/results";
 import { courseHref, hhmm, localISODate, todayIndex, useMyCourses, type Course } from "@/lib/courses";
 import { DAY_NAMES } from "@/lib/timetable";
 
@@ -74,7 +74,7 @@ export function useCourseProgress(courses: Course[], trimester: string, year: st
 export function TeacherDashboard() {
   const mine = useMyCourses();
   const trimester = currentTerm();
-  const year = String(new Date().getFullYear());
+  const year = currentAcademicYear();
   const { progress, registerToday, loading } = useCourseProgress(mine.courses, trimester, year);
 
   const today = todayIndex();
