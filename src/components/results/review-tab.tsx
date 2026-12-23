@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, ChevronDown, ChevronRight, Loader2, Undo2 } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Loader2, RotateCcw, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CA_MAX, EXAM_MAX, fmt, statusOf, type ResultRow } from "@/lib/results";
 import { StatusBadge } from "./subject-picker";
 import { matchesStudent } from "@/components/search-box";
 import type { ResultsCtx } from "./types";
+import { RevertDialog, type RevertTarget } from "./revert-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Assign = { subject_id: string; teacher_id: string };
@@ -31,6 +32,7 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [declining, setDeclining] = useState<{ id: string; name: string } | null>(null);
   const [declineNote, setDeclineNote] = useState("");
+  const [reverting, setReverting] = useState<{ id: string; name: string } | null>(null);
 
   const studentIds = useMemo(() => ctx.students.map((s) => s.id), [ctx.students]);
 
@@ -97,7 +99,7 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
 
   const pendingSubmitted = subjectRows.reduce((a, s) => a + s.submitted, 0);
 
-  async function review(subjectId: string, decision: "approved" | "returned", note?: string) {
+  async function review(subjectId: string, decision: "approved" | "returned" | RevertTarget, note?: string) {
     const { data, error } = await supabase.rpc("review_subject_results", {
       _class_id: ctx.classId, _subject_id: subjectId, _trimester: ctx.trimester, _academic_year: ctx.year,
       _decision: decision, _note: note,
@@ -130,6 +132,22 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
     }
   }
 
+  async function confirmRevert(target: RevertTarget, reason: string) {
+    if (!reverting) return;
+    setBusy(reverting.id);
+    const n = await review(reverting.id, target, reason);
+    setBusy("");
+    if (n) {
+      toast.success(
+        target === "revert_to_teacher"
+          ? `Approval of ${reverting.name} reverted. ${n} result(s) sent back to the teacher with your reason.`
+          : `Approval of ${reverting.name} reverted. ${n} result(s) are waiting for your approval again.`,
+      );
+      setReverting(null);
+      setReload((x) => x + 1);
+    }
+  }
+
   async function approveAllSubmitted() {
     const rows = subjectRows.filter((r) => r.submitted > 0);
     if (!confirm(`Approve all ${pendingSubmitted} submitted result(s) in ${rows.length} subject(s) for ${ctx.className}?`)) return;
@@ -148,7 +166,7 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-muted-foreground max-w-2xl">
           Teachers enter the class scores and exam scores and submit them. Check each submitted subject for {ctx.className}, then
-          approve it or decline it with a note telling the teacher what to correct. Approved subjects go onto the report cards.
+          approve it or decline it with a note telling the teacher what to correct. Approved subjects go onto the report cards. If something was approved by mistake, use Revert.
         </p>
         <button
           onClick={approveAllSubmitted}
@@ -201,6 +219,9 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
                           {row.review?.decision === "returned" && row.returned > 0 && row.review.review_note && (
                             <div className="mt-1 ml-5.5 text-[12px] text-warning max-w-sm">You returned it: “{row.review.review_note}”</div>
                           )}
+                          {row.review?.decision === "reverted" && row.submitted > 0 && row.review.review_note && (
+                            <div className="mt-1 ml-5.5 text-[12px] text-warning max-w-sm">Approval reverted: “{row.review.review_note}”</div>
+                          )}
                         </td>
                         <td className="p-3 text-muted-foreground">{row.teacherNames || "—"}</td>
                         <td className="p-3 text-right tabular-nums">
@@ -226,11 +247,21 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
                           <div className="flex justify-end gap-1.5">
                             <button
                               onClick={() => { setDeclining({ id: row.subject.id, name: row.subject.name }); setDeclineNote(""); }}
-                              disabled={!!busy || row.submitted + row.approved === 0}
+                              disabled={!!busy || row.submitted === 0}
                               className="h-8 px-2.5 rounded-md border text-[12px] inline-flex items-center gap-1 hover:bg-muted disabled:opacity-40"
                             >
                               <Undo2 className="size-3.5" /> Decline
                             </button>
+                            {row.approved > 0 && (
+                              <button
+                                onClick={() => setReverting({ id: row.subject.id, name: row.subject.name })}
+                                disabled={!!busy}
+                                title="Take back the approval of this subject"
+                                className="h-8 px-2.5 rounded-md border border-destructive/40 text-destructive text-[12px] inline-flex items-center gap-1 hover:bg-destructive/10 disabled:opacity-40"
+                              >
+                                <RotateCcw className="size-3.5" /> Revert
+                              </button>
+                            )}
                             <button
                               onClick={() => approveSubject(row)}
                               disabled={!!busy || row.submitted === 0}
@@ -286,6 +317,15 @@ export function ReviewTab({ ctx }: { ctx: ResultsCtx }) {
           </table>
         </div>
       </div>
+
+      <RevertDialog
+        open={!!reverting}
+        title={`Revert approval: ${reverting?.name ?? ""}`}
+        scope={`${reverting?.name ?? "this subject"} in ${ctx.className}`}
+        busy={!!busy}
+        onCancel={() => setReverting(null)}
+        onConfirm={confirmRevert}
+      />
 
       <Dialog open={!!declining} onOpenChange={(o) => { if (!o) setDeclining(null); }}>
         <DialogContent>

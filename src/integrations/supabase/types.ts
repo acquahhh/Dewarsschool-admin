@@ -395,6 +395,8 @@ export type Database = {
           student_id: string
           student_name: string
           trimester: string
+          reverted_at: string | null
+          revert_note: string | null
         }
         Insert: {
           academic_year: string
@@ -407,6 +409,8 @@ export type Database = {
           student_id: string
           student_name: string
           trimester: string
+          reverted_at?: string | null
+          revert_note?: string | null
         }
         Update: {
           academic_year?: string
@@ -419,6 +423,8 @@ export type Database = {
           student_id?: string
           student_name?: string
           trimester?: string
+          reverted_at?: string | null
+          revert_note?: string | null
         }
         Relationships: []
       }
