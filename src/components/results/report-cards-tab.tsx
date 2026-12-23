@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Printer, Save } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Loader2, Printer, RotateCcw, Save } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { rankMap, statusOf, type ResultRow } from "@/lib/results";
 import { ReportCard, ReportCardPrintStyles, type ReportCardData } from "./report-card";
 import type { ResultsCtx } from "./types";
+import { RevertDialog, type RevertTarget } from "./revert-dialog";
 import { matchesStudent } from "@/components/search-box";
 
 /** Preview and print each student's report card, and add the head teacher's remark. */
@@ -64,6 +65,29 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
         .filter(Boolean) as string[],
     [allResults, ctx.allSubjects],
   );
+
+  const approvedSubjects = useMemo(
+    () => [...new Set(results.filter((r) => statusOf(r) === "approved").map((r) => r.subject_id))],
+    [results],
+  );
+  const [revertOpen, setRevertOpen] = useState(false);
+
+  async function revertClass(target: RevertTarget, reason: string) {
+    setApproving(true);
+    let n = 0;
+    for (const subjectId of approvedSubjects) {
+      const { data, error } = await supabase.rpc("review_subject_results", {
+        _class_id: ctx.classId, _subject_id: subjectId, _trimester: ctx.trimester, _academic_year: ctx.year,
+        _decision: target, _note: reason,
+      });
+      if (error) toast.error(error.message);
+      else n += Number(data ?? 0);
+    }
+    setApproving(false);
+    setRevertOpen(false);
+    if (n) toast.success(`Approval reverted for ${n} result(s) in ${ctx.className}.`);
+    setReload((x) => x + 1);
+  }
 
   async function approveClass() {
     if (!confirm(`Approve ${pendingSubjects.length} submitted subject(s) for ${ctx.className}? Every report card in the class is updated.`)) return;
@@ -171,7 +195,24 @@ export function ReportCardsTab({ ctx }: { ctx: ResultsCtx }) {
           >
             {approving ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />} Approve class report cards
           </button>
-          <p className="text-[11px] text-muted-foreground">To send a subject back to its teacher, use Review &amp; approve.</p>
+          {approvedSubjects.length > 0 && (
+            <button
+              onClick={() => setRevertOpen(true)}
+              disabled={approving}
+              className="w-full h-9 rounded-md border border-destructive/40 text-destructive text-[13px] font-medium inline-flex items-center justify-center gap-2 hover:bg-destructive/10 disabled:opacity-50"
+            >
+              <RotateCcw className="size-3.5" /> Revert class approval ({approvedSubjects.length} subject{approvedSubjects.length === 1 ? "" : "s"})
+            </button>
+          )}
+          <p className="text-[11px] text-muted-foreground">To revert or send back one subject, use Review &amp; approve.</p>
+          <RevertDialog
+            open={revertOpen}
+            title={`Revert approval: ${ctx.className}`}
+            scope={`all ${approvedSubjects.length} approved subject(s) in ${ctx.className}`}
+            busy={approving}
+            onCancel={() => setRevertOpen(false)}
+            onConfirm={revertClass}
+          />
         </div>
 
         <div className="bg-card border rounded-md p-4 space-y-3">

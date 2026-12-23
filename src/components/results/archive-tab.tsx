@@ -16,6 +16,8 @@ type Entry = {
   academic_year: string;
   data: ReportCardData;
   archived_at: string;
+  reverted_at?: string | null;
+  revert_note?: string | null;
 };
 
 /**
@@ -37,7 +39,7 @@ export function ArchiveTab({ trimester, year, query: outer = "" }: { trimester: 
     setLoading(true);
     supabase
       .from("report_card_archive")
-      .select("id, student_id, student_code, student_name, class_name, trimester, academic_year, data, archived_at")
+      .select("*")
       .eq("trimester", trimester)
       .eq("academic_year", year)
       .order("class_name")
@@ -101,6 +103,12 @@ export function ArchiveTab({ trimester, year, query: outer = "" }: { trimester: 
             <div className="text-[12px] text-muted-foreground">
               Saved {new Date(open.archived_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
             </div>
+            {open.reverted_at && (
+              <div className="text-[12px] rounded-md bg-warning/10 border border-warning/30 p-2">
+                <strong>Approval reverted</strong> on {new Date(open.reverted_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                {open.revert_note ? `: ${open.revert_note}` : ""}. This is the version that was approved; it is replaced when the corrected results are approved.
+              </div>
+            )}
             <button onClick={() => download(open)} disabled={downloading} className="w-full h-10 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center justify-center gap-2 disabled:opacity-60">
               {downloading ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Download PDF
             </button>
@@ -166,6 +174,7 @@ export function ArchiveTab({ trimester, year, query: outer = "" }: { trimester: 
                     <td className="p-3">
                       <div className="font-medium text-primary">{e.student_name}</div>
                       <div className="text-[11px] text-muted-foreground font-mono">{e.student_code}</div>
+                      {e.reverted_at && <span className="mt-0.5 inline-block text-[10px] px-1.5 py-0.5 rounded bg-warning/15 text-warning font-medium">Approval reverted</span>}
                     </td>
                     <td className="p-3">{e.class_name ?? "—"}</td>
                     <td className="p-3 text-right tabular-nums">{e.data.results.length}</td>

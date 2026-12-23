@@ -6,7 +6,7 @@ import type { ResultStatus } from "@/lib/results";
 export type ResultReview = {
   teacher_note: string | null;
   submitted_at: string | null;
-  decision: "approved" | "returned" | null;
+  decision: "approved" | "returned" | "reverted" | null;
   review_note: string | null;
   reviewed_at: string | null;
 };
