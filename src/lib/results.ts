@@ -37,9 +37,18 @@ export const GRADE_MEANING: Record<string, string> = {
   F: "Fail",
 };
 
+/**
+ * The school year runs September to August and is named by the year it starts:
+ * "2026" is the 2026/27 school year, so January to August 2027 still belong to "2026".
+ */
+export function currentAcademicYear(d = new Date()) {
+  return String(d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1);
+}
+export const academicYearLabel = (y: string | number) => `${y}/${String(Number(y) + 1).slice(2)}`;
+
 /** Years offered in the term picker: this year and the five before it, so old report cards stay reachable. */
 export function yearOptions() {
-  const y = new Date().getFullYear();
+  const y = Number(currentAcademicYear());
   return Array.from({ length: 6 }, (_, i) => String(y - i));
 }
 

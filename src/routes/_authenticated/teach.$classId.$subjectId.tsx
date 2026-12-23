@@ -11,7 +11,7 @@ import type { ResultsCtx, Stu } from "@/components/results/types";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, hasRole } from "@/hooks/use-auth";
 import { courseColor, hhmm, todayIndex, useMyCourses, type Course, type Lesson } from "@/lib/courses";
-import { CA_MAX, EXAM_MAX, currentTerm, termLabel } from "@/lib/results";
+import { CA_MAX, EXAM_MAX, currentAcademicYear, currentTerm, termLabel } from "@/lib/results";
 import { DAY_NAMES } from "@/lib/timetable";
 
 const TABS = ["home", "attendance", "scores", "exam", "students", "schedule"] as const;
@@ -79,7 +79,7 @@ function CoursePage() {
 
   const [query, setQuery] = useState("");
   const trimester = currentTerm();
-  const year = String(new Date().getFullYear());
+  const year = currentAcademicYear();
   const ctx: ResultsCtx | null = useMemo(
     () =>
       course

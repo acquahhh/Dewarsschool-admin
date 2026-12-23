@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { academicYearLabel, currentAcademicYear } from "@/lib/results";
 import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { supabase } from "@/integrations/supabase/client";
@@ -182,7 +183,7 @@ function StatusPill({ v }: { v: string }) {
 }
 
 function NewBill({ students, onSaved }: { students: Stu[]; onSaved: () => void }) {
-  const [f, setF] = useState({ student_id: "", bill_type: "tuition", amount: "", due_date: "", description: "", trimester: "T1", academic_year: String(new Date().getFullYear()) });
+  const [f, setF] = useState({ student_id: "", bill_type: "tuition", amount: "", due_date: "", description: "", trimester: "T1", academic_year: currentAcademicYear() });
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
   const matches = students.filter((s) => matchesStudent(q, s));
@@ -232,8 +233,8 @@ function AutoBill({ students, classes, onSaved }: { students: Stu[]; classes: Cl
     setBusy(true);
     const rows = targets.map((s) => ({
       student_id: s.id, bill_type: "tuition" as const, amount: Number(amount),
-      due_date: dueDate, trimester, academic_year: String(new Date().getFullYear()),
-      description: `Tuition ${trimester} ${new Date().getFullYear()}`,
+      due_date: dueDate, trimester, academic_year: currentAcademicYear(),
+      description: `Tuition ${trimester} ${academicYearLabel(currentAcademicYear())}`,
     }));
     const { error } = await supabase.from("bills").insert(rows);
     setBusy(false);

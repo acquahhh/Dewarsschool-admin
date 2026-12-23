@@ -21,6 +21,7 @@ import { Route as AuthenticatedSuperAdminIndexRouteImport } from './routes/_auth
 import { Route as AuthenticatedStudentsIndexRouteImport } from './routes/_authenticated/students.index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedResultsIndexRouteImport } from './routes/_authenticated/results.index'
+import { Route as AuthenticatedRecordsIndexRouteImport } from './routes/_authenticated/records.index'
 import { Route as AuthenticatedMyLettersIndexRouteImport } from './routes/_authenticated/my-letters.index'
 import { Route as AuthenticatedMyClassesIndexRouteImport } from './routes/_authenticated/my-classes.index'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages.index'
@@ -95,6 +96,12 @@ const AuthenticatedResultsIndexRoute =
   AuthenticatedResultsIndexRouteImport.update({
     id: '/results/',
     path: '/results/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedRecordsIndexRoute =
+  AuthenticatedRecordsIndexRouteImport.update({
+    id: '/records/',
+    path: '/records/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedMyLettersIndexRoute =
@@ -173,6 +180,7 @@ export interface FileRoutesByFullPath {
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/my-classes/': typeof AuthenticatedMyClassesIndexRoute
   '/my-letters/': typeof AuthenticatedMyLettersIndexRoute
+  '/records/': typeof AuthenticatedRecordsIndexRoute
   '/results/': typeof AuthenticatedResultsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/students/': typeof AuthenticatedStudentsIndexRoute
@@ -196,6 +204,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/my-classes': typeof AuthenticatedMyClassesIndexRoute
   '/my-letters': typeof AuthenticatedMyLettersIndexRoute
+  '/records': typeof AuthenticatedRecordsIndexRoute
   '/results': typeof AuthenticatedResultsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/students': typeof AuthenticatedStudentsIndexRoute
@@ -221,6 +230,7 @@ export interface FileRoutesById {
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/my-classes/': typeof AuthenticatedMyClassesIndexRoute
   '/_authenticated/my-letters/': typeof AuthenticatedMyLettersIndexRoute
+  '/_authenticated/records/': typeof AuthenticatedRecordsIndexRoute
   '/_authenticated/results/': typeof AuthenticatedResultsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/students/': typeof AuthenticatedStudentsIndexRoute
@@ -246,6 +256,7 @@ export interface FileRouteTypes {
     | '/messages/'
     | '/my-classes/'
     | '/my-letters/'
+    | '/records/'
     | '/results/'
     | '/settings/'
     | '/students/'
@@ -269,6 +280,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/my-classes'
     | '/my-letters'
+    | '/records'
     | '/results'
     | '/settings'
     | '/students'
@@ -293,6 +305,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages/'
     | '/_authenticated/my-classes/'
     | '/_authenticated/my-letters/'
+    | '/_authenticated/records/'
     | '/_authenticated/results/'
     | '/_authenticated/settings/'
     | '/_authenticated/students/'
@@ -396,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedResultsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/records/': {
+      id: '/_authenticated/records/'
+      path: '/records'
+      fullPath: '/records/'
+      preLoaderRoute: typeof AuthenticatedRecordsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/my-letters/': {
       id: '/_authenticated/my-letters/'
       path: '/my-letters'
@@ -480,6 +500,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedMessagesIndexRoute: typeof AuthenticatedMessagesIndexRoute
   AuthenticatedMyClassesIndexRoute: typeof AuthenticatedMyClassesIndexRoute
   AuthenticatedMyLettersIndexRoute: typeof AuthenticatedMyLettersIndexRoute
+  AuthenticatedRecordsIndexRoute: typeof AuthenticatedRecordsIndexRoute
   AuthenticatedResultsIndexRoute: typeof AuthenticatedResultsIndexRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
   AuthenticatedStudentsIndexRoute: typeof AuthenticatedStudentsIndexRoute
@@ -500,6 +521,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedMessagesIndexRoute: AuthenticatedMessagesIndexRoute,
   AuthenticatedMyClassesIndexRoute: AuthenticatedMyClassesIndexRoute,
   AuthenticatedMyLettersIndexRoute: AuthenticatedMyLettersIndexRoute,
+  AuthenticatedRecordsIndexRoute: AuthenticatedRecordsIndexRoute,
   AuthenticatedResultsIndexRoute: AuthenticatedResultsIndexRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
   AuthenticatedStudentsIndexRoute: AuthenticatedStudentsIndexRoute,

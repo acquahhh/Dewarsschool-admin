@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout, Panel, useTeacherMode } from "@/components/dashboard-layout";
 import { TeacherDashboard } from "@/components/teacher/teacher-dashboard";
 import { useAuth, hasRole } from "@/hooks/use-auth";
-import { currentTerm, termLabel } from "@/lib/results";
+import { academicYearLabel, currentAcademicYear, currentTerm, termLabel } from "@/lib/results";
 import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -54,7 +54,7 @@ function AdminDashboard() {
       .from("results")
       .select("status, class_id")
       .eq("trimester", currentTerm())
-      .eq("academic_year", String(new Date().getFullYear()))
+      .eq("academic_year", currentAcademicYear())
       .in("status", ["submitted", "approved"])
       .then(({ data }) => {
         const rows = (data ?? []) as { status: string; class_id: string | null }[];
@@ -148,7 +148,7 @@ function AdminDashboard() {
         {isAdmin && termResults && (termResults.submitted > 0 || termResults.approved > 0) && (
           <section className="bg-card border rounded-md flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
             <div className="flex-1 min-w-56">
-              <div className="eyebrow">Results · {termLabel(currentTerm())} {new Date().getFullYear()}</div>
+              <div className="eyebrow">Results · {termLabel(currentTerm())} {academicYearLabel(currentAcademicYear())}</div>
               <p className="mt-1 text-[14px]">
                 {termResults.submitted > 0
                   ? <><strong className="font-semibold">{termResults.submitted} results</strong> from {termResults.classes} class{termResults.classes === 1 ? "" : "es"} are waiting for your approval.</>

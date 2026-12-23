@@ -115,6 +115,84 @@ export type Database = {
           },
         ]
       }
+      class_enrollments: {
+        Row: {
+          academic_year: string
+          class_id: string
+          class_name: string | null
+          id: string
+          joined_on: string
+          left_on: string | null
+          outcome: string | null
+          student_code: string | null
+          student_id: string
+          student_name: string | null
+        }
+        Insert: {
+          academic_year: string
+          class_id: string
+          class_name?: string | null
+          id?: string
+          joined_on?: string
+          left_on?: string | null
+          outcome?: string | null
+          student_code?: string | null
+          student_id: string
+          student_name?: string | null
+        }
+        Update: {
+          academic_year?: string
+          class_id?: string
+          class_name?: string | null
+          id?: string
+          joined_on?: string
+          left_on?: string | null
+          outcome?: string | null
+          student_code?: string | null
+          student_id?: string
+          student_name?: string | null
+        }
+        Relationships: []
+      }
+      class_teacher_history: {
+        Row: {
+          academic_year: string
+          class_id: string
+          class_name: string | null
+          from_on: string
+          id: string
+          subject_id: string
+          subject_name: string | null
+          teacher_id: string
+          teacher_name: string | null
+          to_on: string | null
+        }
+        Insert: {
+          academic_year: string
+          class_id: string
+          class_name?: string | null
+          from_on?: string
+          id?: string
+          subject_id: string
+          subject_name?: string | null
+          teacher_id: string
+          teacher_name?: string | null
+          to_on?: string | null
+        }
+        Update: {
+          academic_year?: string
+          class_id?: string
+          class_name?: string | null
+          from_on?: string
+          id?: string
+          subject_id?: string
+          subject_name?: string | null
+          teacher_id?: string
+          teacher_name?: string | null
+          to_on?: string | null
+        }
+        Relationships: []
+      }
       classes: {
         Row: {
           created_at: string
@@ -1065,6 +1143,32 @@ export type Database = {
         Returns: undefined
       }
       mark_letter_read: { Args: { _letter_id: string }; Returns: undefined }
+      record_years: { Args: never; Returns: string[] }
+      year_student_records: {
+        Args: { _class_id?: string; _student_id?: string; _year?: string }
+        Returns: {
+          academic_year: string
+          average: number | null
+          billed: number
+          class_id: string
+          class_name: string | null
+          class_size: number | null
+          days_present: number
+          days_recorded: number
+          joined_on: string
+          left_on: string | null
+          outcome: string | null
+          overall_position: number | null
+          owed: number
+          paid: number
+          still_enrolled: boolean
+          student_code: string | null
+          student_id: string
+          student_name: string | null
+          subjects: number
+          terms: string[]
+        }[]
+      }
       set_staff_salary: {
         Args: { _effective: string | null; _reason: string; _salary: number; _teacher_id: string }
         Returns: undefined
