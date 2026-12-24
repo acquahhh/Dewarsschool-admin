@@ -746,6 +746,8 @@ export type Database = {
           tuition_status: Database["public"]["Enums"]["bill_status_t"]
           updated_at: string
           user_id: string | null
+          graduation_year: string | null
+          graduated_on: string | null
         }
         Insert: {
           address?: string | null
@@ -774,6 +776,8 @@ export type Database = {
           tuition_status?: Database["public"]["Enums"]["bill_status_t"]
           updated_at?: string
           user_id?: string | null
+          graduation_year?: string | null
+          graduated_on?: string | null
         }
         Update: {
           address?: string | null
@@ -802,6 +806,8 @@ export type Database = {
           tuition_status?: Database["public"]["Enums"]["bill_status_t"]
           updated_at?: string
           user_id?: string | null
+          graduation_year?: string | null
+          graduated_on?: string | null
         }
         Relationships: [
           {
@@ -1143,6 +1149,11 @@ export type Database = {
         Returns: undefined
       }
       mark_letter_read: { Args: { _letter_id: string }; Returns: undefined }
+      make_old_students: {
+        Args: { _note?: string | null; _student_ids: string[]; _year?: string | null }
+        Returns: number
+      }
+      restore_old_student: { Args: { _student_id: string }; Returns: undefined }
       record_years: { Args: never; Returns: string[] }
       year_student_records: {
         Args: { _class_id?: string; _student_id?: string; _year?: string }

@@ -22,6 +22,7 @@ import { Route as AuthenticatedStudentsIndexRouteImport } from './routes/_authen
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedResultsIndexRouteImport } from './routes/_authenticated/results.index'
 import { Route as AuthenticatedRecordsIndexRouteImport } from './routes/_authenticated/records.index'
+import { Route as AuthenticatedOldStudentsIndexRouteImport } from './routes/_authenticated/old-students.index'
 import { Route as AuthenticatedMyLettersIndexRouteImport } from './routes/_authenticated/my-letters.index'
 import { Route as AuthenticatedMyClassesIndexRouteImport } from './routes/_authenticated/my-classes.index'
 import { Route as AuthenticatedMessagesIndexRouteImport } from './routes/_authenticated/messages.index'
@@ -104,6 +105,12 @@ const AuthenticatedRecordsIndexRoute =
     path: '/records/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedOldStudentsIndexRoute =
+  AuthenticatedOldStudentsIndexRouteImport.update({
+    id: '/old-students/',
+    path: '/old-students/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedMyLettersIndexRoute =
   AuthenticatedMyLettersIndexRouteImport.update({
     id: '/my-letters/',
@@ -180,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/messages/': typeof AuthenticatedMessagesIndexRoute
   '/my-classes/': typeof AuthenticatedMyClassesIndexRoute
   '/my-letters/': typeof AuthenticatedMyLettersIndexRoute
+  '/old-students/': typeof AuthenticatedOldStudentsIndexRoute
   '/records/': typeof AuthenticatedRecordsIndexRoute
   '/results/': typeof AuthenticatedResultsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
@@ -204,6 +212,7 @@ export interface FileRoutesByTo {
   '/messages': typeof AuthenticatedMessagesIndexRoute
   '/my-classes': typeof AuthenticatedMyClassesIndexRoute
   '/my-letters': typeof AuthenticatedMyLettersIndexRoute
+  '/old-students': typeof AuthenticatedOldStudentsIndexRoute
   '/records': typeof AuthenticatedRecordsIndexRoute
   '/results': typeof AuthenticatedResultsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
@@ -230,6 +239,7 @@ export interface FileRoutesById {
   '/_authenticated/messages/': typeof AuthenticatedMessagesIndexRoute
   '/_authenticated/my-classes/': typeof AuthenticatedMyClassesIndexRoute
   '/_authenticated/my-letters/': typeof AuthenticatedMyLettersIndexRoute
+  '/_authenticated/old-students/': typeof AuthenticatedOldStudentsIndexRoute
   '/_authenticated/records/': typeof AuthenticatedRecordsIndexRoute
   '/_authenticated/results/': typeof AuthenticatedResultsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/messages/'
     | '/my-classes/'
     | '/my-letters/'
+    | '/old-students/'
     | '/records/'
     | '/results/'
     | '/settings/'
@@ -280,6 +291,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/my-classes'
     | '/my-letters'
+    | '/old-students'
     | '/records'
     | '/results'
     | '/settings'
@@ -305,6 +317,7 @@ export interface FileRouteTypes {
     | '/_authenticated/messages/'
     | '/_authenticated/my-classes/'
     | '/_authenticated/my-letters/'
+    | '/_authenticated/old-students/'
     | '/_authenticated/records/'
     | '/_authenticated/results/'
     | '/_authenticated/settings/'
@@ -416,6 +429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRecordsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/old-students/': {
+      id: '/_authenticated/old-students/'
+      path: '/old-students'
+      fullPath: '/old-students/'
+      preLoaderRoute: typeof AuthenticatedOldStudentsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/my-letters/': {
       id: '/_authenticated/my-letters/'
       path: '/my-letters'
@@ -500,6 +520,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedMessagesIndexRoute: typeof AuthenticatedMessagesIndexRoute
   AuthenticatedMyClassesIndexRoute: typeof AuthenticatedMyClassesIndexRoute
   AuthenticatedMyLettersIndexRoute: typeof AuthenticatedMyLettersIndexRoute
+  AuthenticatedOldStudentsIndexRoute: typeof AuthenticatedOldStudentsIndexRoute
   AuthenticatedRecordsIndexRoute: typeof AuthenticatedRecordsIndexRoute
   AuthenticatedResultsIndexRoute: typeof AuthenticatedResultsIndexRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
@@ -521,6 +542,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedMessagesIndexRoute: AuthenticatedMessagesIndexRoute,
   AuthenticatedMyClassesIndexRoute: AuthenticatedMyClassesIndexRoute,
   AuthenticatedMyLettersIndexRoute: AuthenticatedMyLettersIndexRoute,
+  AuthenticatedOldStudentsIndexRoute: AuthenticatedOldStudentsIndexRoute,
   AuthenticatedRecordsIndexRoute: AuthenticatedRecordsIndexRoute,
   AuthenticatedResultsIndexRoute: AuthenticatedResultsIndexRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,

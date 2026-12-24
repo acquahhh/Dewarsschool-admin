@@ -3,7 +3,7 @@ import { currentAcademicYear } from "@/lib/results";
 import {
   LayoutDashboard, Users, GraduationCap, Wallet, CalendarCheck,
   ClipboardList, MessagesSquare, FileText, CalendarDays, Settings,
-  Shield, BookOpen, LogOut, Menu, X, IdCard, Mail, Archive,
+  Shield, BookOpen, LogOut, Menu, X, IdCard, Mail, Archive, Award,
 } from "lucide-react";
 import { useAuth, hasRole, type AppRole } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,7 @@ export const NAV: NavGroup[] = [
     heading: "Academics",
     items: [
       { to: "/students", label: "Students", icon: GraduationCap, roles: ALL },
+      { to: "/old-students", label: "Old Students", icon: Award, roles: ADMIN },
       { to: "/classes", label: "Classes", icon: BookOpen, roles: ALL },
       { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ALL },
       { to: "/results", label: "Results", icon: ClipboardList, roles: ALL },
