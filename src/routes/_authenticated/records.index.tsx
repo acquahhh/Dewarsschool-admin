@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Download, FileSpreadsheet, GraduationCap, Loader2, Printer, Users, X } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, FileText, GraduationCap, Loader2, Printer, Users, X } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { SearchBox, matchesStudent } from "@/components/search-box";
 import { ReportCard, type ReportCardData } from "@/components/results/report-card";
@@ -11,6 +11,7 @@ import { compareClassNames } from "@/lib/classes";
 import { buildReportPdf, reportFileName } from "@/lib/report-pdf";
 import { academicYearLabel, currentAcademicYear, termLabel } from "@/lib/results";
 import { cedi, downloadBytes } from "@/lib/hr-letters";
+import { buildTranscriptPdf } from "@/lib/transcript";
 
 export const Route = createFileRoute("/_authenticated/records/")({ component: RecordsPage });
 
@@ -411,6 +412,19 @@ function StudentHistory({ studentId, setStudentId }: { studentId: string | null;
   const [matches, setMatches] = useState<{ student_id: string; student_name: string | null; student_code: string | null; class_name: string | null; academic_year: string }[]>([]);
   const [history, setHistory] = useState<Rec[] | null>(null);
   const [card, setCard] = useState<{ year: string; classId: string } | null>(null);
+  const [making, setMaking] = useState(false);
+
+  async function transcript() {
+    if (!studentId) return;
+    setMaking(true);
+    try {
+      const { bytes, fileName } = await buildTranscriptPdf(studentId);
+      downloadBytes(bytes, fileName);
+    } catch (e) {
+      toast.error(`Could not make the transcript: ${(e as Error).message}`);
+    }
+    setMaking(false);
+  }
 
   useEffect(() => {
     const term = q.trim();
@@ -473,9 +487,14 @@ function StudentHistory({ studentId, setStudentId }: { studentId: string | null;
               <h2 className="text-[22px] font-display">{who?.student_name}</h2>
               <div className="text-[13px] text-muted-foreground font-mono">{who?.student_code}</div>
             </div>
+            <div className="flex items-center gap-4">
+            <button onClick={transcript} disabled={making} className="h-10 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center gap-2 disabled:opacity-60">
+              {making ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />} Download transcript
+            </button>
             <div className="text-right text-[13px]">
               <div>{new Set(history.map((h) => h.academic_year)).size} school year(s) on record</div>
               <div className={totalOwed > 0 ? "text-destructive font-medium" : "text-success"}>{totalOwed > 0 ? `Owes ${cedi(totalOwed)} in total` : "No fees owed"}</div>
+            </div>
             </div>
           </div>
           <ol className="space-y-3">

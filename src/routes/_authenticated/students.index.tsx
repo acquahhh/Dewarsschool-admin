@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
 import { parentContactError, isMissingColumn } from "@/lib/contacts";
 import { ParentContactFields } from "@/components/parent-contact-fields";
-import { Plus, GraduationCap, ArrowUpCircle, Pencil, X, Upload } from "lucide-react";
+import { Plus, GraduationCap, ArrowUpCircle, Pencil, X, Upload, Award, Loader2, Users as UsersIcon } from "lucide-react";
 import { toast } from "sonner";
 import { promoteStudent } from "@/lib/admin.functions";
 import { useAuth, hasRole } from "@/hooks/use-auth";
@@ -33,6 +33,8 @@ function StudentsList() {
   const [editing, setEditing] = useState<Student | null>(null);
   const [actionFor, setActionFor] = useState<Student | null>(null);
   const [query, setQuery] = useState("");
+  const [oldCount, setOldCount] = useState(0);
+  const [bulkFor, setBulkFor] = useState<ClassRow | null>(null);
 
   async function load() {
     setLoading(true);
@@ -40,7 +42,9 @@ function StudentsList() {
       supabase.from("students").select("*").order("full_name"),
       supabase.from("classes").select("id, name, grade_level").order("name"),
     ]);
-    setRows((s.data as Student[]) ?? []);
+    const all = (s.data as Student[]) ?? [];
+    setRows(all.filter((x) => x.status !== "graduated"));
+    setOldCount(all.filter((x) => x.status === "graduated").length);
     setClasses(sortClasses(c.data as ClassRow[]));
     setLoading(false);
   }
@@ -79,6 +83,11 @@ function StudentsList() {
             {query.trim() ? `${visible.length} match${visible.length === 1 ? "" : "es"} across all classes` : `${rows.length} student${rows.length === 1 ? "" : "s"} · grouped by class`}
           </div>
         </div>
+        {isAdmin && (
+          <Link to="/old-students" className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md border bg-card text-sm font-medium hover:bg-muted">
+            <Award className="size-4" /> Old students ({oldCount})
+          </Link>
+        )}
         <Link to="/students/new" className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-md bg-primary text-primary-foreground font-medium hover:bg-[var(--primary-hover)]">
           <Plus className="size-4" /> Admit student
         </Link>
@@ -94,6 +103,23 @@ function StudentsList() {
           <TabBtn active={activeClass === "__unassigned"} onClick={() => setActiveClass("__unassigned")} label={`Unassigned (${grouped["__unassigned"].length})`} />
         )}
       </div>
+
+      {isAdmin && !query.trim() && activeClass !== "__all" && activeClass !== "__unassigned" && (grouped[activeClass]?.length ?? 0) > 0 && (() => {
+        const cls = classes.find((c) => c.id === activeClass)!;
+        const final = isFinalClass(cls, classes);
+        return (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card px-4 py-3">
+            <div className="text-sm">
+              {final
+                ? <><strong>{cls.name}</strong> is the final class. Students who finish become old students.</>
+                : <>Moving <strong>{cls.name}</strong> up at the end of the year?</>}
+            </div>
+            <button onClick={() => setBulkFor(cls)} className="h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium inline-flex items-center gap-2">
+              {final ? <Award className="size-4" /> : <UsersIcon className="size-4" />} {final ? "Make old students" : "Promote whole class"}
+            </button>
+          </div>
+        );
+      })()}
 
       <div className="bg-card border rounded-md shadow-card overflow-hidden">
         <div className="overflow-x-auto">
@@ -168,7 +194,16 @@ function StudentsList() {
         <EditStudentDialog student={editing} classes={classes} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />
       )}
       {actionFor && (
-        <PromoteDialog student={actionFor} classes={classes} onClose={() => setActionFor(null)} onDone={() => { setActionFor(null); load(); }} />
+        <PromoteDialog student={actionFor} classes={classes} isAdmin={isAdmin} onClose={() => setActionFor(null)} onDone={() => { setActionFor(null); load(); }} />
+      )}
+      {bulkFor && (
+        <PromoteClassDialog
+          cls={bulkFor}
+          classes={classes}
+          students={grouped[bulkFor.id] ?? []}
+          onClose={() => setBulkFor(null)}
+          onDone={() => { setBulkFor(null); load(); }}
+        />
       )}
     </DashboardLayout>
   );
@@ -305,19 +340,43 @@ function EditStudentDialog({ student, classes, onClose, onSaved }: { student: St
   );
 }
 
-function PromoteDialog({ student, classes, onClose, onDone }: { student: Student; classes: ClassRow[]; onClose: () => void; onDone: () => void }) {
+/** The last class in school order (JHS 3) is the end of a student's time at the school. */
+function isFinalClass(cls: ClassRow | undefined, classes: ClassRow[]) {
+  if (!cls) return false;
+  if (/\b(jhs|form)\s*3\b/i.test(cls.name)) return true;
+  return classes.length > 0 && classes[classes.length - 1].id === cls.id;
+}
+function nextClass(cls: ClassRow | undefined, classes: ClassRow[]) {
+  const i = classes.findIndex((c) => c.id === cls?.id);
+  return i >= 0 ? classes[i + 1] : undefined;
+}
+
+type Action = "promote" | "repeat" | "transfer" | "old_student";
+
+function PromoteDialog({ student, classes, isAdmin, onClose, onDone }: { student: Student; classes: ClassRow[]; isAdmin: boolean; onClose: () => void; onDone: () => void }) {
   const promote = useServerFn(promoteStudent);
-  const [action, setAction] = useState<"promote" | "repeat" | "transfer">("promote");
-  const [target, setTarget] = useState(student.current_class_id ?? "");
+  const current = classes.find((c) => c.id === student.current_class_id);
+  const final = isFinalClass(current, classes);
+  const [action, setAction] = useState<Action>(final && isAdmin ? "old_student" : "promote");
+  const [target, setTarget] = useState(nextClass(current, classes)?.id ?? student.current_class_id ?? "");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const actions: Action[] = final && isAdmin ? ["old_student", "repeat", "transfer"] : ["promote", "repeat", "transfer"];
+  const label = (a: Action) => ({ promote: "Promote", repeat: "Repeat", transfer: "Transfer", old_student: "Make old student" })[a];
 
   async function submit() {
     setBusy(true);
     try {
-      const target_id = action === "repeat" ? student.current_class_id : target;
-      await promote({ data: { student_id: student.id, new_class_id: target_id, action, note } });
-      toast.success(action === "repeat" ? "Student kept in current class" : "Student moved");
+      if (action === "old_student") {
+        const { error } = await supabase.rpc("make_old_students", { _student_ids: [student.id], _year: year, _note: note || null });
+        if (error) throw new Error(error.message);
+        toast.success(`${student.full_name} is now one of the ${year} old students`);
+      } else {
+        const target_id = action === "repeat" ? student.current_class_id : target;
+        await promote({ data: { student_id: student.id, new_class_id: target_id, action, note } });
+        toast.success(action === "repeat" ? "Student kept in current class" : "Student moved");
+      }
       onDone();
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
@@ -326,19 +385,28 @@ function PromoteDialog({ student, classes, onClose, onDone }: { student: Student
   return (
     <div className="fixed inset-0 z-50 bg-[#0b0e26]/55 flex items-center justify-center p-4" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="bg-card rounded-md shadow-elegant w-full max-w-md p-6 space-y-4">
-        <h2 className="font-display font-semibold text-xl">Promote / Repeat</h2>
-        <div className="text-sm">{student.full_name} <span className="text-muted-foreground font-mono text-xs">({student.student_id})</span></div>
+        <h2 className="font-display font-semibold text-xl">{final ? "Finish, repeat or transfer" : "Promote / Repeat"}</h2>
+        <div className="text-sm">{student.full_name} <span className="text-muted-foreground font-mono text-xs">({student.student_id})</span>{current && <span className="text-muted-foreground"> · {current.name}</span>}</div>
 
         <div>
           <label className="text-sm font-medium">Action</label>
           <div className="mt-2 grid grid-cols-3 gap-2">
-            {(["promote", "repeat", "transfer"] as const).map((a) => (
-              <button key={a} onClick={() => setAction(a)} className={`h-9 rounded-md border text-sm capitalize ${action === a ? "bg-primary text-primary-foreground border-primary" : ""}`}>{a}</button>
+            {actions.map((a) => (
+              <button key={a} onClick={() => setAction(a)} className={`h-9 rounded-md border text-sm ${action === a ? "bg-primary text-primary-foreground border-primary" : ""}`}>{label(a)}</button>
             ))}
           </div>
         </div>
 
-        {action !== "repeat" && (
+        {action === "old_student" ? (
+          <div className="space-y-2">
+            <p className="text-[13px] text-muted-foreground">
+              {current?.name ?? "This class"} is the last class. {student.full_name.split(" ")[0]} leaves the class lists and goes into the old students folder for the year below. All records are kept, and you can undo this from Old students.
+            </p>
+            <label className="block text-sm font-medium">Year they finished
+              <input value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-card" />
+            </label>
+          </div>
+        ) : action !== "repeat" && (
           <div>
             <label className="text-sm font-medium">Target class</label>
             <select value={target} onChange={(e) => setTarget(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-card">
@@ -355,7 +423,108 @@ function PromoteDialog({ student, classes, onClose, onDone }: { student: Student
 
         <div className="flex justify-end gap-2 pt-2">
           <button onClick={onClose} className="px-4 h-10 rounded-md border">Cancel</button>
-          <button onClick={submit} disabled={busy || (action !== "repeat" && !target)} className="px-4 h-10 rounded-md bg-primary text-primary-foreground font-medium">{busy ? "Saving…" : "Confirm"}</button>
+          <button
+            onClick={submit}
+            disabled={busy || (action === "old_student" ? !/^\d{4}$/.test(year) : action !== "repeat" && !target)}
+            className="px-4 h-10 rounded-md bg-primary text-primary-foreground font-medium disabled:opacity-50"
+          >
+            {busy ? "Saving…" : "Confirm"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** End of year: move every chosen student in a class up, or make the final class old students. */
+function PromoteClassDialog({ cls, classes, students, onClose, onDone }: {
+  cls: ClassRow; classes: ClassRow[]; students: Student[]; onClose: () => void; onDone: () => void;
+}) {
+  const promote = useServerFn(promoteStudent);
+  const final = isFinalClass(cls, classes);
+  const [target, setTarget] = useState(nextClass(cls, classes)?.id ?? "");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [picked, setPicked] = useState<Set<string>>(new Set(students.map((s) => s.id)));
+  const [busy, setBusy] = useState(false);
+  const targetName = classes.find((c) => c.id === target)?.name;
+
+  async function submit() {
+    const ids = students.filter((s) => picked.has(s.id)).map((s) => s.id);
+    if (ids.length === 0) return toast.error("Choose at least one student.");
+    if (!final && !target) return toast.error("Choose the class they move up to.");
+    const what = final ? `make ${ids.length} student(s) ${year} old students` : `move ${ids.length} student(s) from ${cls.name} to ${targetName}`;
+    if (!confirm(`This will ${what}. Students left unticked stay in ${cls.name}. Continue?`)) return;
+    setBusy(true);
+    try {
+      if (final) {
+        const { data, error } = await supabase.rpc("make_old_students", { _student_ids: ids, _year: year, _note: `Completed ${cls.name}` });
+        if (error) throw new Error(error.message);
+        toast.success(`${data ?? ids.length} student(s) are now ${year} old students`);
+      } else {
+        let done = 0;
+        const failed: string[] = [];
+        for (let k = 0; k < ids.length; k += 8) {
+          const batch = ids.slice(k, k + 8);
+          const res = await Promise.allSettled(batch.map((id) => promote({ data: { student_id: id, new_class_id: target, action: "promote", note: `End of year: ${cls.name} to ${targetName}` } })));
+          res.forEach((r, i) => (r.status === "fulfilled" ? done++ : failed.push(students.find((s) => s.id === batch[i])?.full_name ?? "")));
+        }
+        toast.success(`Moved ${done} student(s) to ${targetName}`);
+        if (failed.length) toast.error(`Not moved: ${failed.join(", ")}`);
+      }
+      onDone();
+    } catch (e) { toast.error((e as Error).message); }
+    setBusy(false);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 bg-[#0b0e26]/55 flex items-center justify-center p-4" onClick={onClose}>
+      <div onClick={(e) => e.stopPropagation()} className="bg-card rounded-md shadow-elegant w-full max-w-lg p-6 space-y-4 max-h-[90vh] flex flex-col">
+        <h2 className="font-display font-semibold text-xl">{final ? `Make ${cls.name} old students` : `Promote ${cls.name}`}</h2>
+        {final ? (
+          <div className="space-y-2">
+            <p className="text-[13px] text-muted-foreground">
+              Ticked students finish at the school and go into the old students folder for the year below. Untick anyone repeating {cls.name}.
+            </p>
+            <label className="block text-sm font-medium">Year they finished
+              <input value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-card" />
+            </label>
+          </div>
+        ) : (
+          <label className="block text-sm font-medium">Move up to
+            <select value={target} onChange={(e) => setTarget(e.target.value)} className="mt-1 w-full h-10 px-3 rounded-md border border-input bg-card">
+              <option value="">— Select —</option>
+              {classes.filter((c) => c.id !== cls.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <span className="block mt-1 text-[12px] font-normal text-muted-foreground">Untick anyone repeating {cls.name}; they stay where they are.</span>
+          </label>
+        )}
+        <div className="flex items-center justify-between text-[13px]">
+          <span>{picked.size} of {students.length} ticked</span>
+          <button onClick={() => setPicked(picked.size === students.length ? new Set() : new Set(students.map((s) => s.id)))} className="text-primary hover:underline">
+            {picked.size === students.length ? "Untick all" : "Tick all"}
+          </button>
+        </div>
+        <ul className="border rounded-md divide-y overflow-y-auto min-h-0 flex-1">
+          {students.map((s) => (
+            <li key={s.id}>
+              <label className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/40">
+                <input
+                  type="checkbox"
+                  checked={picked.has(s.id)}
+                  onChange={() => { const n = new Set(picked); if (n.has(s.id)) n.delete(s.id); else n.add(s.id); setPicked(n); }}
+                  className="size-4 accent-primary"
+                />
+                <span className="flex-1">{s.full_name}</span>
+                <span className="text-[11px] text-muted-foreground font-mono">{s.student_id}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="flex justify-end gap-2 pt-1">
+          <button onClick={onClose} className="px-4 h-10 rounded-md border">Cancel</button>
+          <button onClick={submit} disabled={busy || picked.size === 0} className="px-4 h-10 rounded-md bg-primary text-primary-foreground font-medium inline-flex items-center gap-2 disabled:opacity-50">
+            {busy && <Loader2 className="size-4 animate-spin" />} {final ? "Make old students" : `Promote ${picked.size}`}
+          </button>
         </div>
       </div>
     </div>
