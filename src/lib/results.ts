@@ -1,7 +1,7 @@
 /** Shared rules for results and report cards. The database applies the same rules. */
 
-export const CA_MAX = 40; // class assessment, filled from the weekly scores
-export const EXAM_MAX = 60; // end-of-term exam
+export const CA_MAX = 50; // class assessment, filled from the weekly scores
+export const EXAM_MAX = 50; // end-of-term exam
 export const DEFAULT_WEEKLY_MAX = 10;
 export const MAX_WEEKS = 20;
 

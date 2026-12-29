@@ -14,7 +14,7 @@ const key = (studentId: string, week: number) => `${studentId}:${week}`;
 
 /**
  * Teachers record a score for every student each week. The average of the weeks becomes
- * the class-assessment part of the term result (out of 40) automatically.
+ * the class-assessment part of the term result (out of 50) automatically.
  */
 export function WeeklyTab({ ctx }: { ctx: ResultsCtx }) {
   const [subjectId, setSubjectId] = useState(ctx.subjects[0]?.id ?? "");
