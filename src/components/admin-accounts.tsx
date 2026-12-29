@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Copy, KeyRound, Loader2, Plus, UserMinus, X } from "lucide-react";
 import { Panel } from "@/components/dashboard-layout";
 import { useAuth } from "@/hooks/use-auth";
+import { schoolEmail, SCHOOL_EMAIL_DOMAIN } from "@/lib/school-email";
 import {
   createAdminAccount, listAdminAccounts, removeAdminAccess, resetAdminPassword, type AdminAccount,
 } from "@/lib/admin.functions";
@@ -129,8 +130,8 @@ export function AdminAccounts() {
       {adding && (
         <AddAdminDialog
           onClose={() => setAdding(false)}
-          onCreate={async (full_name, email) => {
-            const r = await create({ data: { full_name, email } });
+          onCreate={async (full_name) => {
+            const r = await create({ data: { full_name } });
             setAdding(false);
             setCreds({ email: r.email, password: r.password });
             if (r.needsConfirm) toast("They need to confirm their email before signing in.");
@@ -157,14 +158,13 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   );
 }
 
-function AddAdminDialog({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string, email: string) => Promise<void> }) {
+function AddAdminDialog({ onClose, onCreate }: { onClose: () => void; onCreate: (name: string) => Promise<void> }) {
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    try { await onCreate(name.trim(), email.trim()); } catch (err) { toast.error((err as Error).message); }
+    try { await onCreate(name.trim()); } catch (err) { toast.error((err as Error).message); }
     setSaving(false);
   }
   const field = "w-full h-10 px-3 rounded-md border border-input bg-card text-sm";
@@ -175,10 +175,11 @@ function AddAdminDialog({ onClose, onCreate }: { onClose: () => void; onCreate: 
           <span className="text-[13px] font-medium">Full name</span>
           <input required value={name} onChange={(e) => setName(e.target.value)} className={field} placeholder="e.g. Mrs Grace Owusu" />
         </label>
-        <label className="block space-y-1.5">
-          <span className="text-[13px] font-medium">Email</span>
-          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} placeholder="name@school.com" />
-        </label>
+        <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+          <span className="text-muted-foreground">Login email: </span>
+          <span className="font-medium">{schoolEmail(name) || `m.aveey@${SCHOOL_EMAIL_DOMAIN}`}</span>
+          <p className="text-[12px] text-muted-foreground mt-0.5">Made from their name. If it is already taken, a number is added.</p>
+        </div>
         <p className="text-[12px] text-muted-foreground">A login is created straight away. You'll see the temporary password once, to share with them.</p>
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="h-10 px-4 rounded-md border text-sm">Cancel</button>

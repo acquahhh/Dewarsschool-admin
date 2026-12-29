@@ -9,6 +9,7 @@ import {
   supabaseUrl,
   supabasePublishableKey,
 } from "@/integrations/supabase/client.server";
+import { schoolEmail, schoolEmailLocal } from "./school-email";
 import type { Database } from "@/integrations/supabase/types";
 
 type Db = SupabaseClient<Database>;
@@ -18,8 +19,7 @@ type RpcAny = { rpc: (fn: string, args: Record<string, unknown>) => Promise<{ da
 const rpc = (db: Db, fn: string, args: Record<string, unknown>) => (db as unknown as RpcAny).rpc(fn, args);
 
 const CreateTeacher = z.object({
-  full_name: z.string().min(1).max(200),
-  email: z.string().email(),
+  full_name: z.string().trim().min(1).max(200),
   phone: z.string().max(40).optional().nullable(),
   department: z.string().max(120).optional().nullable(),
   qualification: z.string().max(200).optional().nullable(),
@@ -75,6 +75,28 @@ async function createLogin(caller: Db, email: string, full_name: string) {
   return { uid, password, needsConfirm };
 }
 
+/**
+ * Create a login named after the person: first initial and surname, e.g. m.aveey@dewarsschool.com.
+ * If that address is already used, try m.aveey2@…, m.aveey3@… and so on.
+ */
+async function createSchoolLogin(caller: Db, full_name: string) {
+  if (!schoolEmailLocal(full_name)) throw new Error("Enter the person's name using letters, so a login can be made from it");
+  const db: Db = hasServiceRole() ? supabaseAdmin : caller;
+  for (let n = 1; n <= 50; n++) {
+    const email = schoolEmail(full_name, n);
+    const { data: taken } = await db.from("teachers").select("id").ilike("email", email).limit(1);
+    if (taken && taken.length) continue;
+    try {
+      const made = await createLogin(caller, email, full_name);
+      return { ...made, email };
+    } catch (err) {
+      if (/already|registered|exists/i.test((err as Error).message)) continue;
+      throw err;
+    }
+  }
+  throw new Error("Could not find a free login for this name");
+}
+
 async function assertSuperAdmin(db: Db, userId: string) {
   const { data } = await db.from("user_roles").select("role").eq("user_id", userId);
   if (!(data ?? []).some((r) => r.role === "super_admin")) throw new Error("Only the super administrator can manage administrators");
@@ -96,15 +118,15 @@ export const listAdminAccounts = createServerFn({ method: "GET" })
 
 export const createAdminAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ full_name: z.string().trim().min(1).max(200), email: z.string().trim().email() }).parse(d))
+  .inputValidator((d) => z.object({ full_name: z.string().trim().min(1).max(200) }).parse(d))
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
-    const { uid, password, needsConfirm } = await createLogin(context.supabase, data.email, data.full_name);
+    const { uid, password, needsConfirm, email } = await createSchoolLogin(context.supabase, data.full_name);
     const db: Db = hasServiceRole() ? supabaseAdmin : context.supabase;
     const { error } = await db.from("user_roles").upsert({ user_id: uid, role: "admin" }, { onConflict: "user_id,role" });
     if (error) throw new Error(error.message);
     await db.from("user_roles").delete().eq("user_id", uid).eq("role", "student");
-    return { email: data.email, password, needsConfirm };
+    return { email, password, needsConfirm };
   });
 
 export const resetAdminPassword = createServerFn({ method: "POST" })
@@ -153,7 +175,7 @@ export const createTeacherAccount = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
 
     const db: Db = hasServiceRole() ? supabaseAdmin : context.supabase;
-    const { uid, password, needsConfirm } = await createLogin(context.supabase, data.email, data.full_name);
+    const { uid, password, needsConfirm, email } = await createSchoolLogin(context.supabase, data.full_name);
 
     await db.from("user_roles").upsert({ user_id: uid, role: "teacher" }, { onConflict: "user_id,role" });
     await db.from("user_roles").delete().eq("user_id", uid).eq("role", "student");
@@ -163,7 +185,7 @@ export const createTeacherAccount = createServerFn({ method: "POST" })
       user_id: uid,
       employee_id,
       full_name: data.full_name,
-      email: data.email,
+      email,
       phone: data.phone ?? null,
       department: data.department ?? null,
       qualification: data.qualification ?? null,
@@ -171,7 +193,7 @@ export const createTeacherAccount = createServerFn({ method: "POST" })
     });
     if (tErr) throw new Error(tErr.message);
 
-    return { employee_id, email: data.email, password, needsConfirm };
+    return { employee_id, email, password, needsConfirm };
   });
 
 export const resetTeacherPassword = createServerFn({ method: "POST" })

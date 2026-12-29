@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { sortClasses } from "@/lib/classes";
 import { Plus, Search, Loader2, Copy, Image as ImageIcon, Trash2, KeyRound, Users as UsersIcon, X } from "lucide-react";
 import { toast } from "sonner";
+import { schoolEmail, SCHOOL_EMAIL_DOMAIN } from "@/lib/school-email";
 import { createTeacherAccount, deleteTeacher, resetTeacherPassword } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/teachers/")({ component: Teachers });
@@ -152,7 +153,7 @@ function Teachers() {
 
 function NewTeacherDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (c: { email: string; password: string; employee_id: string }) => void }) {
   const create = useServerFn(createTeacherAccount);
-  const [f, setF] = useState({ full_name: "", email: "", phone: "", department: "", qualification: "", salary: "" });
+  const [f, setF] = useState({ full_name: "", phone: "", department: "", qualification: "", salary: "" });
   const [busy, setBusy] = useState(false);
 
   async function save(e: React.FormEvent) {
@@ -160,7 +161,7 @@ function NewTeacherDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     setBusy(true);
     try {
       const res = await create({ data: {
-        full_name: f.full_name, email: f.email,
+        full_name: f.full_name,
         phone: f.phone || null, department: f.department || null,
         qualification: f.qualification || null,
         salary: f.salary ? Number(f.salary) : null,
@@ -179,10 +180,14 @@ function NewTeacherDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         <div className="grid sm:grid-cols-2 gap-3">
           <Input label="Full name *" v={f.full_name} on={(v) => setF({ ...f, full_name: v })} required />
           <Input label="Department" v={f.department} on={(v) => setF({ ...f, department: v })} />
-          <Input label="Email *" type="email" v={f.email} on={(v) => setF({ ...f, email: v })} required />
           <Input label="Phone" v={f.phone} on={(v) => setF({ ...f, phone: v })} />
           <Input label="Qualification" v={f.qualification} on={(v) => setF({ ...f, qualification: v })} />
           <Input label="Salary" type="number" v={f.salary} on={(v) => setF({ ...f, salary: v })} />
+        </div>
+        <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+          <span className="text-muted-foreground">Login email: </span>
+          <span className="font-medium">{schoolEmail(f.full_name) || `m.aveey@${SCHOOL_EMAIL_DOMAIN}`}</span>
+          <p className="text-xs text-muted-foreground mt-0.5">Made from their name. If it is already taken, a number is added.</p>
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className="px-4 h-10 rounded-md border">Cancel</button>
